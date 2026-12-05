@@ -1,39 +1,72 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
   <title id="title">Life Maps</title>
-  <desc id="desc">A winding path connects family, health and meaningful places.</desc>
+  <desc id="desc">A family held within a heart-shaped journey, leading to a location marker.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#B8F0DF"/>
-      <stop offset=".55" stop-color="#A8E7DC"/>
-      <stop offset="1" stop-color="#F9E8B8"/>
+    <linearGradient id="background" x1="120" y1="70" x2="900" y2="960" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#182B55"/>
+      <stop offset=".52" stop-color="#174C67"/>
+      <stop offset="1" stop-color="#087F83"/>
     </linearGradient>
-    <linearGradient id="hill" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#FFF4C9" stop-opacity=".86"/>
-      <stop offset="1" stop-color="#72CDB8" stop-opacity=".28"/>
+    <linearGradient id="heart" x1="270" y1="330" x2="760" y2="790" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF5D9"/>
+      <stop offset=".55" stop-color="#FFE5C2"/>
+      <stop offset="1" stop-color="#FFB6A1"/>
     </linearGradient>
-    <linearGradient id="path" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#FFFDF2"/>
-      <stop offset="1" stop-color="#FFE8B9"/>
+    <linearGradient id="pin" x1="690" y1="100" x2="880" y2="370" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF9B83"/>
+      <stop offset="1" stop-color="#FF5F78"/>
     </linearGradient>
-    <linearGradient id="pin" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#FFAD79"/>
-      <stop offset="1" stop-color="#F36F68"/>
+    <linearGradient id="family" x1="350" y1="430" x2="680" y2="700" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#D8F7EF"/>
     </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(0 470 -470 0 520 500)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#54D9C0" stop-opacity=".25"/>
+      <stop offset="1" stop-color="#54D9C0" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="580" y="45" width="390" height="420" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="18"/>
+      <feOffset dy="14"/>
+      <feColorMatrix values="0 0 0 0 .02 0 0 0 0 .12 0 0 0 0 .2 0 0 0 .28 0"/>
+      <feBlend in="SourceGraphic"/>
+    </filter>
   </defs>
-  <rect width="1024" height="1024" fill="url(#bg)"/>
-  <path d="M0 390C170 260 320 245 470 330s260 130 554 12v400H0Z" fill="url(#hill)"/>
-  <path d="M0 700c150-70 260-18 390 34s235 36 360-52 194-83 274-35v377H0Z" fill="#64BEAA" opacity=".42"/>
-  <path d="M150 1000c180-82 342-112 358-208 12-74-115-96-188-163-95-87-76-220 31-255 86-28 146 34 185 85 42-56 104-111 190-84 111 35 119 165 32 250-39 38-92 69-136 95 121-53 225-133 231-239 4-67-39-109-92-137"
-        fill="none" stroke="url(#path)" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
-  <g fill="#FFFDF2">
-    <circle cx="365" cy="520" r="30"/>
-    <path d="M313 602c0-38 23-65 52-65s52 27 52 65v49h-104Z"/>
-    <circle cx="500" cy="552" r="27"/>
-    <path d="M453 623c0-34 21-58 47-58s47 24 47 58v39h-94Z"/>
-    <circle cx="630" cy="520" r="30"/>
-    <path d="M578 602c0-38 23-65 52-65s52 27 52 65v49H578Z"/>
+
+  <rect width="1024" height="1024" fill="url(#background)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+
+  <g fill="none" stroke="#8CE8D5" stroke-linecap="round" opacity=".13">
+    <path d="M-80 310C120 170 240 170 390 260s280 120 500-10 270-100 330-60" stroke-width="3"/>
+    <path d="M-70 370C120 230 260 230 405 315s270 110 480-10 260-90 330-50" stroke-width="3"/>
+    <path d="M-60 820c180-110 310-90 450-5s270 100 440-5 260-100 300-65" stroke-width="3"/>
+    <path d="M-50 880c180-110 310-90 450-5s270 100 440-5 260-100 300-65" stroke-width="3"/>
   </g>
-  <path d="M796 330c-48-66-70-99-70-142a92 92 0 1 1 184 0c0 43-22 76-70 142l-22 30Z" fill="url(#pin)"/>
-  <circle cx="818" cy="188" r="30" fill="#FFF8E8"/>
-  <path d="M744 368c24-23 124-23 148 0-24 23-124 23-148 0Z" fill="none" stroke="#FFFDF2" stroke-width="18" stroke-linecap="round"/>
+
+  <circle cx="512" cy="550" r="330" fill="#0B344F" opacity=".22"/>
+
+  <!-- The route draws a heart around the family and continues to the destination. -->
+  <path d="M512 805C445 745 260 624 260 475c0-105 77-183 178-183 72 0 119 42 150 99 31-57 78-99 150-99 101 0 178 78 178 183 0 54-20 105-54 151"
+        fill="none" stroke="#082F4B" stroke-opacity=".35" stroke-width="82" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M512 805C445 745 260 624 260 475c0-105 77-183 178-183 72 0 119 42 150 99 31-57 78-99 150-99 101 0 178 78 178 183 0 54-20 105-54 151"
+        fill="none" stroke="url(#heart)" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Family: two adults and a child, reduced to bold, readable silhouettes. -->
+  <g fill="url(#family)">
+    <circle cx="390" cy="474" r="58"/>
+    <path d="M284 655c0-86 43-139 106-139s106 53 106 139v20H284Z"/>
+    <circle cx="634" cy="474" r="58"/>
+    <path d="M528 655c0-86 43-139 106-139s106 53 106 139v20H528Z"/>
+    <circle cx="512" cy="552" r="48" fill="#B9F0E5"/>
+    <path d="M429 690c0-69 34-111 83-111s83 42 83 111v14H429Z" fill="#B9F0E5"/>
+  </g>
+
+  <!-- Destination pin with a heart-shaped center. -->
+  <g filter="url(#shadow)">
+    <path d="M748 347c-58-79-91-126-91-190a119 119 0 1 1 238 0c0 64-33 111-91 190l-28 38Z" fill="url(#pin)"/>
+    <path d="M776 203c-15-17-42-8-42 14 0 20 42 47 42 47s42-27 42-47c0-22-27-31-42-14Z" fill="#FFF8E9"/>
+  </g>
+
+  <!-- A subtle route endpoint reinforces movement and direction. -->
+  <circle cx="512" cy="805" r="18" fill="#FFFFFF"/>
+  <circle cx="512" cy="805" r="8" fill="#16A99B"/>
 </svg>
