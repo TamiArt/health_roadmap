@@ -14,7 +14,7 @@ export interface LabTestAssignment {
   name?: string;
   what?: string;
   gender?: LabTestGender;
-  priority?: "r";
+  priority?: "r" | "i";
 }
 export interface LabTest {
   /** Stable assignment identity used by saved uploads and measurements. */
@@ -24,7 +24,7 @@ export interface LabTest {
   what: string;
   frequency: string;
   gender: LabTestGender;
-  priority?: "r";
+  priority?: "r" | "i";
 }
 export interface LabTestStageDefinition { id: string; label: string; age: string; current?: boolean; pinned?: boolean; }
 export interface LifeStage extends LabTestStageDefinition { tests: LabTest[]; }
@@ -807,14 +807,14 @@ export const LAB_TEST_ASSIGNMENTS: LabTestAssignment[] = [
     "conceptId": "gyn-sti",
     "stageId": "gynecology",
     "frequency": "По показаниям и индивидуальному риску",
-    "priority": "r"
+    "priority": "i"
   },
   {
     "id": "gyn-micro-symptoms",
     "conceptId": "gyn-micro",
     "stageId": "gynecology",
     "frequency": "При жалобах / по назначению",
-    "priority": "r"
+    "priority": "i"
   },
   {
     "id": "uro-psa-45",
@@ -827,28 +827,28 @@ export const LAB_TEST_ASSIGNMENTS: LabTestAssignment[] = [
     "conceptId": "uro-urine",
     "stageId": "urology",
     "frequency": "При симптомах / по назначению",
-    "priority": "r"
+    "priority": "i"
   },
   {
     "id": "uro-sti-risk",
     "conceptId": "uro-sti",
     "stageId": "urology",
     "frequency": "По показаниям и индивидуальному риску",
-    "priority": "r"
+    "priority": "i"
   },
   {
     "id": "uro-semen-fertility",
     "conceptId": "uro-semen",
     "stageId": "urology",
     "frequency": "При планировании беременности / обследовании пары",
-    "priority": "r"
+    "priority": "i"
   },
   {
     "id": "uro-testosterone-symptoms",
     "conceptId": "uro-testosterone",
     "stageId": "urology",
     "frequency": "При симптомах; обычно утренний анализ с подтверждением результата",
-    "priority": "r"
+    "priority": "i"
   }
 ];
 
