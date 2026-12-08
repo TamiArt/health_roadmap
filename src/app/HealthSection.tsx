@@ -462,6 +462,7 @@ export function HealthSection({
                               <span className="min-w-0">
                                 <span className={`block text-xs ${isDone?"line-through text-muted-foreground":"text-foreground font-medium"}`}>{check.name}</span>
                                 <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">{check.reason}</span>
+                                <span className={`mt-1 block text-[10px] font-medium ${isDone?"text-emerald-700":"text-muted-foreground"}`}>{isDone ? "Выполнено" : "Не выполнено"}</span>
                               </span>
                             </label>
                             {check.source && <a href={check.source} target="_blank" rel="noreferrer" className="ml-7 mt-1 inline-block text-[10px] font-medium text-primary underline underline-offset-2">Открыть рекомендации и источник</a>}
