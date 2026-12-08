@@ -109,6 +109,24 @@ describe("local backup schema", () => {
     expect(isAllowedRecordKey("credentials")).toBe(false);
   });
 
+  it("preserves preventive completion and separate gynecology/urology records in backups", () => {
+    const records = {
+      preventiveChecklist: { "age20-cytology": true, "age40-breast": false },
+      gynecologyLabMeasurements: { "gyn-cytology-20": [{ id: "gyn-result", date: "2026-10-01", value: "NILM", unit: "" }] },
+      urologyLabMeasurements: { "uro-psa-45": [{ id: "psa-result", date: "2026-10-02", value: "1.2", unit: "нг/мл" }] },
+      gynecologyLabUploads: { "gyn-cytology-20": [{ id: "gyn-file", name: "cytology.pdf", date: "01.10.2026", isPdf: true, blob: { __lifeMapsBlob: true, mimeType: "application/pdf", base64: "dGVzdA==" } }] },
+      urologyLabUploads: {},
+    };
+    const payload: BackupPayload = {
+      format: BACKUP_FORMAT,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      exportedAt: "2026-11-06T00:00:00.000Z",
+      records,
+    };
+
+    expect(migrateBackup(payload).records).toEqual(records);
+  });
+
   it("preserves manually entered lab measurements and rejects malformed measurement records", () => {
     const measurement = { id: "measurement-1", date: "2026-11-06", value: "5.4", unit: "ммоль/л" };
     const backup: BackupPayload = {
