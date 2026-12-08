@@ -31,7 +31,7 @@ export interface VaccineRecord {
 export interface Child { id: string; name: string; birthYear: number; emoji: string; }
 export interface FamilyMember { id: string; name: string; relation: string; age: number; emoji: string; }
 export interface FamilyEvent { id: string; date: string; title: string; emoji: string; }
-export interface HealthRoadmapCheck { name: string; done: boolean; reason: string; }
+export interface HealthRoadmapCheck { name: string; done: boolean; reason: string; source?: string; }
 export interface HealthRoadmapStage {
   age: number; label: string; done: boolean; current: boolean; checks: HealthRoadmapCheck[];
 }
