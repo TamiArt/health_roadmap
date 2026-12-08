@@ -42,7 +42,8 @@ test("medical calendar creates, links, completes and persists planned events", a
 
   await page.reload();
   await page.getByRole("button", { name: "Календарь" }).click();
-  const restored = page.locator("article").filter({ hasText: "Контрольный приём терапевта" }).last();
+  const restoredManager = page.getByRole("region", { name: "Планирование медицинских событий" });
+  const restored = restoredManager.locator("article").filter({ hasText: "Контрольный приём терапевта" });
   await expect(restored).toContainText("Запланировано");
   await restored.getByRole("button", { name: "Отметить выполненным" }).click();
   await expect(restored).toContainText("Выполнено");
