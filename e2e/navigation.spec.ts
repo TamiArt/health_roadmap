@@ -1367,3 +1367,29 @@ test("keeps navigation and every primary section usable on tablet widths", async
     }
   }
 });
+
+
+test("shows separate gynecology and urology catalogues and persists preventive checklist status", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Здоровье", exact: true }).click();
+  await page.getByRole("tab", { name: "Профилактика", exact: true }).click();
+
+  await page.getByRole("button", { name: /20 лет/ }).click();
+  const cytologyChecklist = page.getByRole("checkbox", { name: "Цитология шейки матки — для женщин: выполнено" });
+  await expect(cytologyChecklist).toBeVisible();
+  await cytologyChecklist.check();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Здоровье", exact: true }).click();
+  await page.getByRole("tab", { name: "Профилактика", exact: true }).click();
+  await page.getByRole("button", { name: /20 лет/ }).click();
+  await expect(page.getByRole("checkbox", { name: "Цитология шейки матки — для женщин: выполнено" })).toBeChecked();
+
+  await page.getByRole("tab", { name: "Гинеколог", exact: true }).click();
+  await page.getByRole("button", { name: /Гинеколог: анализы и скрининг/ }).click();
+  await expect(page.getByText("Цитологическое исследование шейки матки (ПАП-тест)", { exact: true })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Уролог", exact: true }).click();
+  await page.getByRole("button", { name: /Уролог: анализы и скрининг/ }).click();
+  await expect(page.getByText("ПСА общий (простат-специфический антиген)", { exact: true })).toBeVisible();
+});
