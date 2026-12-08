@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATEGORY_CONFIG, LIFE_EVENTS_INIT } from "./lifeMapData";
 import { HEALTH_ROADMAP, VACCINES } from "./healthData";
+import { getLabStages } from "./labCatalog";
 import { FAMILY_EVENTS_INIT, FAMILY_MEMBERS_INIT } from "./familyData";
 import { QUALITY_DATA, URGENCY_CFG } from "./analyticsData";
 
@@ -12,9 +13,23 @@ describe("domain data modules", () => {
   });
 
   it("keeps health reference data in the health domain", () => {
-    expect(HEALTH_ROADMAP.map(stage => stage.age)).toEqual([18, 21, 25, 30]);
+    expect(HEALTH_ROADMAP.map(stage => stage.age)).toEqual([0, 1, 3, 6, 7, 10, 12, 14, 18, 20, 25, 30, 35, 40, 45, 50, 55, 60, 64, 65, 70, 75, 80]);
+    const checks = HEALTH_ROADMAP.flatMap(stage => stage.checks);
+    expect(new Set(checks.map(check => check.id)).size).toBe(checks.length);
+    expect(checks.every(check => check.name.trim() && check.reason.trim())).toBe(true);
     expect(VACCINES).toHaveLength(13);
     expect(new Set(VACCINES.map(vaccine => vaccine.id)).size).toBe(VACCINES.length);
+  });
+
+  it("keeps gynecology and urology lab catalogues separate", () => {
+    const gynecology = getLabStages(["gynecology"]);
+    const urology = getLabStages(["urology"]);
+    expect(gynecology).toHaveLength(1);
+    expect(urology).toHaveLength(1);
+    expect(gynecology[0].tests.map(test => test.id)).toContain("gyn-cytology-20");
+    expect(gynecology[0].tests.every(test => test.gender === "f")).toBe(true);
+    expect(urology[0].tests.some(test => test.name.startsWith("ПСА"))).toBe(true);
+    expect(urology[0].tests.every(test => test.gender === "m")).toBe(true);
   });
 
   it("keeps family fixtures in the family domain", () => {
