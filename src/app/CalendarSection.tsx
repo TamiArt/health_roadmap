@@ -9,7 +9,7 @@ import { CalendarEventManager } from "./CalendarEventManager";
 import { CALENDAR_EVENT_STATUSES, CALENDAR_EVENT_TYPES, type CalendarPlanEvent } from "./calendarModel";
 
 type CalendarSource = "health" | "monitoring" | "labs" | "family" | "planned";
-type CalendarItem = { id: string; date: string; title: string; details?: string; source: CalendarSource; person?: string };
+type CalendarItem = { id: string; date: string; title: string; details?: string; source: CalendarSource; person?: string; profileId?: string };
 type ChildCalendarData = { events: HealthEvent[]; monitoring: HealthMonitoringItem[]; labs: LabResultEntry[]; planned: CalendarPlanEvent[] };
 
 const SOURCE_META: Record<CalendarSource, { label: string; color: string; Icon: typeof HeartPulse }> = {
@@ -83,13 +83,13 @@ export function CalendarSection({ onOpenHistory }: { onOpenHistory?: () => void 
 
   const items = useMemo(() => {
     const result: CalendarItem[] = [];
-    const addPlan = (event: CalendarPlanEvent, person?: string) => {
+    const addPlan = (event: CalendarPlanEvent, person?: string, profileId = "adult") => {
       result.push({ id: `planned:${person ?? "adult"}:${event.id}`, date: event.date, title: event.title,
-        details: plannedDetails(event), source: "planned", person });
+        details: plannedDetails(event), source: "planned", person, profileId });
       if (event.endDate && event.endDate !== event.date) result.push({
         id: `planned-end:${person ?? "adult"}:${event.id}`, date: event.endDate,
         title: `Окончание курса: ${event.title}`, details: "Последний день запланированного курса",
-        source: "planned", person,
+        source: "planned", person, profileId,
       });
     };
     plannedEvents.forEach(event => addPlan(event));
@@ -117,25 +117,26 @@ export function CalendarSection({ onOpenHistory }: { onOpenHistory?: () => void 
     children.forEach(child => {
       const data = childData[child.id];
       if (!data) return;
-      data.planned.forEach(event => addPlan(event, child.name));
+      data.planned.forEach(event => addPlan(event, child.name, child.id));
       data.events.forEach(event => result.push({ id: `child-health:${child.id}:${event.id}`, date: event.date,
-        title: event.title, details: event.description || "Медицинское событие", source: "health", person: child.name }));
+        title: event.title, details: event.description || "Медицинское событие", source: "health", person: child.name, profileId: child.id }));
       data.monitoring.forEach(item => {
         result.push({ id: `child-monitor:${child.id}:${item.id}`, date: item.nextDueDate, title: `Проверка: ${item.name}`,
-          details: "Контрольная дата", source: "monitoring", person: child.name });
+          details: "Контрольная дата", source: "monitoring", person: child.name, profileId: child.id });
         (item.measurements ?? []).forEach(reading => result.push({ id: `child-monitor-reading:${child.id}:${item.id}:${reading.id}`,
           date: reading.date, title: `Измерение: ${item.name}`, details: `${reading.value}${reading.unit ? ` ${reading.unit}` : ""}`,
-          source: "monitoring", person: child.name }));
+          source: "monitoring", person: child.name, profileId: child.id }));
       });
       data.labs.forEach(entry => result.push({ id: `child-lab:${child.id}:${entry.id}`, date: entry.date,
-        title: entry.testName, details: "Результат анализа", source: "labs", person: child.name }));
+        title: entry.testName, details: "Результат анализа", source: "labs", person: child.name, profileId: child.id }));
     });
     return result.filter(item => isIsoDate(item.date)).sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
   }, [healthEvents, monitoring, labResults, catalogMeasurements, familyDates, plannedEvents, children, childData, year]);
 
   const monthItems = items.filter(item => {
     const [itemYear, itemMonth] = item.date.split("-").map(Number);
-    return itemYear === year && itemMonth === month + 1 && activeSources.includes(item.source);
+    return (item.profileId ?? "adult") === selectedProfile && itemYear === year &&
+      itemMonth === month + 1 && activeSources.includes(item.source);
   });
   const selectedItems = monthItems.filter(item => item.date === (selectedDate ?? ""));
   const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
@@ -184,7 +185,7 @@ export function CalendarSection({ onOpenHistory }: { onOpenHistory?: () => void 
 
       <div className="mb-5">
         <label className="block max-w-sm text-xs text-muted-foreground">Планирование для профиля
-          <select value={selectedProfile} onChange={event => setSelectedProfile(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground">
+          <select value={selectedProfile} onChange={event => { setSelectedProfile(event.target.value); setSelectedDate(null); }} className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground">
             <option value="adult">Взрослый профиль</option>
             {children.map(child => <option key={child.id} value={child.id}>{child.name}</option>)}
           </select>
