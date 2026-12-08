@@ -32,7 +32,10 @@ test("synchronizes planned medical calendar events to a second device", async ({
     await secondPage.getByRole("button", { name: "Войти", exact: true }).click();
     await expect(secondPage.getByText("Синхронизировано", { exact: true })).toBeVisible({ timeout: 20000 });
     await secondPage.getByRole("button", { name: "Календарь" }).click();
-    await expect(secondPage.getByText(title, { exact: true })).toBeVisible();
+    const planManager = secondPage.getByRole("region", { name: "Планирование медицинских событий" });
+    const syncedPlan = planManager.locator("article").filter({ hasText: title });
+    await expect(syncedPlan).toHaveCount(1);
+    await expect(syncedPlan.getByText(title, { exact: true })).toBeVisible();
   } finally {
     await secondContext.close();
   }
