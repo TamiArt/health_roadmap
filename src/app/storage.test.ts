@@ -100,6 +100,11 @@ describe("local backup schema", () => {
     expect(isAllowedRecordKey("childHealth:child-1:labUploads")).toBe(true);
     expect(isAllowedRecordKey("labMeasurements")).toBe(true);
     expect(isAllowedRecordKey("childHealth:child-1:labMeasurements")).toBe(true);
+    expect(isAllowedRecordKey("preventiveChecklist")).toBe(true);
+    expect(isAllowedRecordKey("gynecologyLabUploads")).toBe(true);
+    expect(isAllowedRecordKey("gynecologyLabMeasurements")).toBe(true);
+    expect(isAllowedRecordKey("urologyLabUploads")).toBe(true);
+    expect(isAllowedRecordKey("urologyLabMeasurements")).toBe(true);
     expect(isAllowedRecordKey("childHealth:child-1:privateNotes")).toBe(false);
     expect(isAllowedRecordKey("credentials")).toBe(false);
   });
