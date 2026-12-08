@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { CheckCircle, ChevronRight, FileText, Image as ImageIcon, Upload, X, Trash2 } from "lucide-react";
+import { ChevronRight, FileText, Image as ImageIcon, Upload, X, Trash2 } from "lucide-react";
 import { HEALTH_ROADMAP } from "./healthData";
 import { getLabStages } from "./labCatalog";
 import type { LifeStage } from "./labCatalog";
