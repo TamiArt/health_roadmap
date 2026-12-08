@@ -397,15 +397,16 @@ export function HealthSection({
   children?: Child[];
   initialTab?: "roadmap" | "history" | "tests" | "monitoring";
 }) {
-  const [tab, setTab] = useState<"roadmap"|"tests"|"vaccines"|"dental"|"events"|"monitoring"|"history">(initialTab);
+  const [tab, setTab] = useState<"roadmap"|"gynecology"|"urology"|"tests"|"vaccines"|"dental"|"events"|"monitoring"|"history">(initialTab);
   useEffect(() => setTab(initialTab), [initialTab]);
   const tabsId = useId();
-  const tabs = [["roadmap","Профилактика"],["tests","Анализы"],["vaccines","Прививки"],["dental","Стоматолог"],["events","События"],["monitoring","На контроле"],["history","История"]] as const;
+  const tabs = [["roadmap","Профилактика"],["gynecology","Гинеколог"],["urology","Уролог"],["tests","Анализы"],["vaccines","Прививки"],["dental","Стоматолог"],["events","События"],["monitoring","На контроле"],["history","История"]] as const;
   const [openIdx, setOpenIdx] = useState<number|null>(3);
   const [toothData, setToothData, toothDataReady, toothDataError, toothDataConflict] = usePersistentState<Record<number,{status:ToothStatus;note:string}>>("adultToothData", {});
+  const [roadmapDone, setRoadmapDone, roadmapReady, roadmapError, roadmapConflict] = usePersistentState<Record<string, boolean>>("preventiveChecklist", {});
 
-  if (!toothDataReady) return <div className="p-8 text-sm text-muted-foreground">Загрузка стоматологических записей…</div>;
-  if (toothDataError) return <div role="alert" className="p-8 text-sm text-red-600">{toothDataError}</div>;
+  if (!toothDataReady || !roadmapReady) return <div className="p-8 text-sm text-muted-foreground">Загрузка медицинских записей…</div>;
+  if (toothDataError || roadmapError) return <div role="alert" className="p-8 text-sm text-red-600">{toothDataError ?? roadmapError}</div>;
 
   return (
     <div className="mx-auto w-full max-w-xl p-4 sm:p-8">
@@ -421,12 +422,16 @@ export function HealthSection({
         <div className="mb-8 rounded-xl border border-primary/15 bg-primary/5 p-4 text-xs leading-relaxed text-muted-foreground">
           Справочные ориентиры по возрастным этапам. Это не персональный медицинский план: актуальные обследования и сроки лучше согласовать с лечащим врачом.
         </div>
+        <div className="mb-3 space-y-2">
+          {roadmapConflict && <p role="status" className="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Чек-лист изменён в другой вкладке. Загружена последняя сохранённая версия.</p>}
+          <p className="text-[11px] text-muted-foreground">Отмечайте выполненные пункты галочкой. Статусы сохраняются автоматически и синхронизируются вместе с медицинскими данными аккаунта.</p>
+        </div>
         <div className="relative pl-4">
           <div className="absolute left-4 top-4 bottom-4 w-px bg-border"/>
           <div className="space-y-3">
             {HEALTH_ROADMAP.map((cp, idx) => {
               const isOpen=openIdx===idx;
-              const doneCount=cp.checks.filter(c=>c.done).length;
+              const doneCount=cp.checks.filter(check=>roadmapDone[check.id] === true).length;
               const allDone=doneCount===cp.checks.length;
               return (
                 <div key={cp.age} className="relative pl-8">
@@ -445,16 +450,19 @@ export function HealthSection({
                   </button>
                   {isOpen && (
                     <motion.div initial={{ opacity:0, y:-6 }} animate={{ opacity:1, y:0 }} className="mt-2 space-y-2">
-                      {cp.checks.map((check, i) => (
-                        <div key={i} className="flex items-start gap-3 bg-muted/50 rounded-lg p-3 border border-border/50">
-                          <CheckCircle size={14} className={`mt-0.5 shrink-0 ${check.done?"text-emerald-500":"text-border"}`}/>
-                          <div>
-                            <p className={`text-xs ${check.done?"line-through text-muted-foreground":"text-foreground font-medium"}`}>{check.name}</p>
-                            <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">{check.reason}</p>
-                            {check.source && <a href={check.source} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[10px] font-medium text-primary underline underline-offset-2">Рекомендации USPSTF · источник</a>}
-                          </div>
-                        </div>
-                      ))}
+                      {cp.checks.map(check => {
+                        const isDone = roadmapDone[check.id] === true;
+                        return (
+                          <label key={check.id} className="flex items-start gap-3 bg-muted/50 rounded-lg p-3 border border-border/50 cursor-pointer">
+                            <input type="checkbox" checked={isDone} onChange={event => setRoadmapDone(previous => ({ ...previous, [check.id]: event.target.checked }))} aria-label={`${check.name}: выполнено`} className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"/>
+                            <span className="min-w-0">
+                              <span className={`block text-xs ${isDone?"line-through text-muted-foreground":"text-foreground font-medium"}`}>{check.name}</span>
+                              <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">{check.reason}</span>
+                              {check.source && <a href={check.source} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()} className="mt-1 inline-block text-[10px] font-medium text-primary underline underline-offset-2">Открыть рекомендации и источник</a>}
+                            </span>
+                          </label>
+                        );
+                      })}
                     </motion.div>
                   )}
                 </div>
@@ -462,6 +470,14 @@ export function HealthSection({
             })}
           </div>
         </div>
+      </div>
+      <div id={`${tabsId}-panel-gynecology`} role="tabpanel" aria-labelledby={`${tabsId}-tab-gynecology`} hidden={tab !== "gynecology"}>
+        <div className="mb-4 rounded-xl border border-pink-200 bg-pink-50/60 p-4 text-xs leading-relaxed text-muted-foreground">Плановый осмотр гинеколога и объём обследований зависят от возраста, жалоб, анамнеза и действующих рекомендаций. Цитология добавлена в план с 20 лет по вашему запросу; интервалы нужно сверять с врачом. УЗИ и гормональные панели не являются обязательными ежегодными анализами для всех.</div>
+        <LabTestsTab stages={getLabStages(["gynecology"])} defaultGender="f" storageKey="gynecologyLabUploads"/>
+      </div>
+      <div id={`${tabsId}-panel-urology`} role="tabpanel" aria-labelledby={`${tabsId}-tab-urology`} hidden={tab !== "urology"}>
+        <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-xs leading-relaxed text-muted-foreground">Уролог нужен при симптомах, проблемах мочеполовой системы, вопросах фертильности или индивидуальных факторах риска. ПСА вынесен отдельно с возрастными точками 45, 50, 55, 60 и 64 года; решение о тестировании и интерпретация результата — вместе с врачом.</div>
+        <LabTestsTab stages={getLabStages(["urology"])} defaultGender="m" storageKey="urologyLabUploads"/>
       </div>
       <div id={`${tabsId}-panel-tests`} role="tabpanel" aria-labelledby={`${tabsId}-tab-tests`} hidden={tab !== "tests"}><LabTestsTab/></div>
       <div id={`${tabsId}-panel-vaccines`} role="tabpanel" aria-labelledby={`${tabsId}-tab-vaccines`} hidden={tab !== "vaccines"}><VaccinesTab statuses={vaccineStatuses} setStatuses={setVaccineStatuses}/></div>
