@@ -20,7 +20,7 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
   const [gender, setGender] = useState<"f"|"m">(defaultGender);
   const [openStage, setOpenStage] = useState<string|null>(null);
   const [uploads, setUploads, uploadsReady, uploadsError, uploadsConflict] = usePersistentState<Record<string, UploadedResult[]>>(storageKey, {});
-  const [measurements, setMeasurements, measurementsReady, measurementsError, measurementsConflict] = usePersistentState<Record<string, LabMeasurement[]>>(storageKey.replace(/labUploads$/, "labMeasurements"), {});
+  const [measurements, setMeasurements, measurementsReady, measurementsError, measurementsConflict] = usePersistentState<Record<string, LabMeasurement[]>>(storageKey.replace(/[lL]abUploads$/, "labMeasurements"), {});
   const [measurementTestId, setMeasurementTestId] = useState<string | null>(null);
   const [editingMeasurementId, setEditingMeasurementId] = useState<string | null>(null);
   const [measurementDate, setMeasurementDate] = useState(() => {
