@@ -401,7 +401,7 @@ export function HealthSection({
   useEffect(() => setTab(initialTab), [initialTab]);
   const tabsId = useId();
   const tabs = [["roadmap","Профилактика"],["gynecology","Гинеколог"],["urology","Уролог"],["tests","Анализы"],["vaccines","Прививки"],["dental","Стоматолог"],["events","События"],["monitoring","На контроле"],["history","История"]] as const;
-  const [openIdx, setOpenIdx] = useState<number|null>(3);
+  const [openIdx, setOpenIdx] = useState<number|null>(null);
   const [toothData, setToothData, toothDataReady, toothDataError, toothDataConflict] = usePersistentState<Record<number,{status:ToothStatus;note:string}>>("adultToothData", {});
   const [roadmapDone, setRoadmapDone, roadmapReady, roadmapError, roadmapConflict] = usePersistentState<Record<string, boolean>>("preventiveChecklist", {});
 
