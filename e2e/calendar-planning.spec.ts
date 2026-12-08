@@ -32,7 +32,8 @@ test("medical calendar creates, links, completes and persists planned events", a
   await page.getByLabel("Связать с медицинской историей").selectOption("health:calendar-history-source");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
 
-  const planned = page.locator("article").filter({ hasText: "Контрольный приём терапевта" }).last();
+  const manager = page.getByRole("region", { name: "Планирование медицинских событий" });
+  const planned = manager.locator("article").filter({ hasText: "Контрольный приём терапевта" });
   await expect(planned).toContainText("Приём врача");
   await expect(planned).toContainText("Связано: Событие здоровья");
   await expect(planned).toContainText("Городская клиника");
@@ -41,7 +42,8 @@ test("medical calendar creates, links, completes and persists planned events", a
 
   await page.reload();
   await page.getByRole("button", { name: "Календарь" }).click();
-  const restored = page.locator("article").filter({ hasText: "Контрольный приём терапевта" }).last();
+  const restoredManager = page.getByRole("region", { name: "Планирование медицинских событий" });
+  const restored = restoredManager.locator("article").filter({ hasText: "Контрольный приём терапевта" });
   await expect(restored).toContainText("Запланировано");
   await restored.getByRole("button", { name: "Отметить выполненным" }).click();
   await expect(restored).toContainText("Выполнено");
@@ -58,16 +60,17 @@ test("treatment courses keep their end date and can be edited or deleted", async
   await page.getByLabel("Примечания, схема или подготовка").fill("Схема по назначению врача");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
 
-  const course = page.locator("article").filter({ hasText: "Курс лечения" }).last();
+  const manager = page.getByRole("region", { name: "Планирование медицинских событий" });
+  const course = manager.locator("article").filter({ hasText: "Курс лечения" });
   await expect(course).toContainText("курс до 2026-12-14");
   await course.getByRole("button", { name: "Изменить: Курс лечения" }).click();
   await page.getByLabel("Дата окончания курса").fill("2026-12-15");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
-  await expect(page.locator("article").filter({ hasText: "Курс лечения" }).last()).toContainText("курс до 2026-12-15");
+  await expect(manager.locator("article").filter({ hasText: "Курс лечения" })).toContainText("курс до 2026-12-15");
 
   page.once("dialog", dialog => dialog.accept());
-  await page.locator("article").filter({ hasText: "Курс лечения" }).last().getByRole("button", { name: "Удалить: Курс лечения" }).click();
-  await expect(page.locator("article").filter({ hasText: "Курс лечения" })).toHaveCount(0);
+  await manager.locator("article").filter({ hasText: "Курс лечения" }).getByRole("button", { name: "Удалить: Курс лечения" }).click();
+  await expect(manager.locator("article").filter({ hasText: "Курс лечения" })).toHaveCount(0);
 });
 
 test("calendar plans stay isolated between adult and child profiles", async ({ page }) => {
