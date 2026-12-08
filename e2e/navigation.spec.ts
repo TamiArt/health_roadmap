@@ -1388,8 +1388,14 @@ test("shows separate gynecology and urology catalogues and persists preventive c
   await page.getByRole("tab", { name: "Гинеколог", exact: true }).click();
   await page.getByRole("button", { name: /Гинеколог: анализы и скрининг/ }).click();
   await expect(page.getByText("Цитологическое исследование шейки матки (ПАП-тест)", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /\+ Значение/ }).click();
+  await page.getByLabel("Значение результата").fill("NILM");
+  await page.getByRole("button", { name: "Сохранить результат" }).click();
+  await expect(page.getByText("NILM", { exact: true })).toBeVisible();
 
   await page.getByRole("tab", { name: "Уролог", exact: true }).click();
   await page.getByRole("button", { name: /Уролог: анализы и скрининг/ }).click();
   await expect(page.getByText("ПСА общий (простат-специфический антиген)", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Гинеколог", exact: true }).click();
+  await expect(page.getByText("NILM", { exact: true })).toBeVisible();
 });
