@@ -456,14 +456,16 @@ export function HealthSection({
                       {cp.checks.map(check => {
                         const isDone = roadmapDone[check.id] === true;
                         return (
-                          <label key={check.id} className="flex items-start gap-3 bg-muted/50 rounded-lg p-3 border border-border/50 cursor-pointer">
-                            <input type="checkbox" checked={isDone} onChange={event => setRoadmapDone(previous => ({ ...previous, [check.id]: event.target.checked }))} aria-label={`${check.name}: выполнено`} className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"/>
-                            <span className="min-w-0">
-                              <span className={`block text-xs ${isDone?"line-through text-muted-foreground":"text-foreground font-medium"}`}>{check.name}</span>
-                              <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">{check.reason}</span>
-                              {check.source && <a href={check.source} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()} className="mt-1 inline-block text-[10px] font-medium text-primary underline underline-offset-2">Открыть рекомендации и источник</a>}
-                            </span>
-                          </label>
+                          <div key={check.id} className="bg-muted/50 rounded-lg p-3 border border-border/50">
+                            <label className="flex items-start gap-3 cursor-pointer">
+                              <input type="checkbox" checked={isDone} onChange={event => setRoadmapDone(previous => ({ ...previous, [check.id]: event.target.checked }))} aria-label={`${check.name}: выполнено`} className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"/>
+                              <span className="min-w-0">
+                                <span className={`block text-xs ${isDone?"line-through text-muted-foreground":"text-foreground font-medium"}`}>{check.name}</span>
+                                <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">{check.reason}</span>
+                              </span>
+                            </label>
+                            {check.source && <a href={check.source} target="_blank" rel="noreferrer" className="ml-7 mt-1 inline-block text-[10px] font-medium text-primary underline underline-offset-2">Открыть рекомендации и источник</a>}
+                          </div>
                         );
                       })}
                     </motion.div>
