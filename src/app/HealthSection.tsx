@@ -450,7 +450,8 @@ export function HealthSection({
                           <CheckCircle size={14} className={`mt-0.5 shrink-0 ${check.done?"text-emerald-500":"text-border"}`}/>
                           <div>
                             <p className={`text-xs ${check.done?"line-through text-muted-foreground":"text-foreground font-medium"}`}>{check.name}</p>
-                            <p className="text-[11px] text-muted-foreground mt-0.5 italic">{check.reason}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">{check.reason}</p>
+                            {check.source && <a href={check.source} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[10px] font-medium text-primary underline underline-offset-2">Рекомендации USPSTF · источник</a>}
                           </div>
                         </div>
                       ))}
