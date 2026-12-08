@@ -56,6 +56,11 @@ const ALLOWED_KEYS = new Set([
   "adultToothData",
   "labUploads",
   "labMeasurements",
+  "preventiveChecklist",
+  "gynecologyLabUploads",
+  "gynecologyLabMeasurements",
+  "urologyLabUploads",
+  "urologyLabMeasurements",
   "healthEvents",
   "healthMonitoring",
   "labResultEntries",
@@ -530,7 +535,7 @@ function validateRecordValue(key: string, value: unknown): void {
   }
 
   if (!isPlainRecord(value)) throw new Error(`Повреждена запись данных: ${key}`);
-  if (key === "labMeasurements" || key.endsWith(":labMeasurements")) {
+  if (key === "labMeasurements" || key.endsWith(":labMeasurements") || key.endsWith("LabMeasurements")) {
     for (const [testId, measurements] of Object.entries(value)) {
       if (!Array.isArray(measurements) || !hasUniqueIds(measurements) || measurements.some(item => {
         if (!isPlainRecord(item) || typeof item.id !== "string" || typeof item.value !== "string" ||
@@ -542,7 +547,7 @@ function validateRecordValue(key: string, value: unknown): void {
     }
   }
 
-  if (key === "labUploads" || key.endsWith(":labUploads")) {
+  if (key === "labUploads" || key.endsWith(":labUploads") || key.endsWith("LabUploads")) {
     for (const [testId, uploads] of Object.entries(value)) {
       if (!Array.isArray(uploads) || !hasUniqueIds(uploads) || uploads.some(item => {
         if (!isPlainRecord(item) || !isPlainRecord(item.blob)) return true;
