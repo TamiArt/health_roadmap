@@ -203,6 +203,7 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
                     const ups = uploads[test.id]??[];
                     const values = measurements[test.id]??[];
                     const isRec = test.priority === "r";
+                    const isIndicated = test.priority === "i";
                     return (
                       <div key={test.id} className="px-4 py-3.5">
                         <div className="flex items-start gap-3">
@@ -211,7 +212,9 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
                               <span className="text-sm font-medium text-foreground">{test.name}</span>
                               {isRec
                                 ? <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-amber-100 text-amber-700">желательно</span>
-                                : <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-rose-100 text-rose-700">необходимо</span>}
+                                : isIndicated
+                                  ? <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-slate-100 text-slate-700">по показаниям</span>
+                                  : <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-rose-100 text-rose-700">необходимо</span>}
                               {test.gender!=="all" && <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${test.gender==="f"?"bg-pink-100 text-pink-700":"bg-blue-100 text-blue-700"}`}>{test.gender==="f"?"♀":"♂"}</span>}
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">{test.what}</p>
