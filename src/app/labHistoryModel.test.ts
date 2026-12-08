@@ -41,6 +41,8 @@ describe("lab history model", () => {
       "ya1", "ya2", "ya3", "ya4", "ya5", "ya6", "ya7", "ya8", "ya9", "ya10", "ya11", "ya12", "ya13",
       "a11", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10",
       "th1", "th2", "th3", "fe1", "fe2", "ai1", "ai2", "ai3",
+      "gyn-cytology-20", "gyn-hpv-30", "gyn-sti-risk", "gyn-micro-symptoms",
+      "uro-psa-45", "uro-urine-symptoms", "uro-sti-risk", "uro-semen-fertility", "uro-testosterone-symptoms",
     ]);
     expect(new Set(LAB_TEST_ASSIGNMENTS.map(assignment => assignment.id)).size)
       .toBe(LAB_TEST_ASSIGNMENTS.length);
@@ -61,9 +63,9 @@ describe("lab history model", () => {
     const conceptIds = new Set(LAB_TEST_CONCEPTS.map(concept => concept.id));
     const stageIds = new Set(LAB_TEST_STAGE_DEFINITIONS.map(stage => stage.id));
 
-    expect(LAB_TEST_CONCEPTS).toHaveLength(42);
-    expect(LAB_TEST_ASSIGNMENTS).toHaveLength(57);
-    expect(LAB_TEST_STAGE_DEFINITIONS).toHaveLength(10);
+    expect(LAB_TEST_CONCEPTS).toHaveLength(51);
+    expect(LAB_TEST_ASSIGNMENTS).toHaveLength(66);
+    expect(LAB_TEST_STAGE_DEFINITIONS).toHaveLength(12);
     expect(LAB_TEST_ASSIGNMENTS.every(item => conceptIds.has(item.conceptId))).toBe(true);
     expect(LAB_TEST_ASSIGNMENTS.every(item => stageIds.has(item.stageId))).toBe(true);
   });
