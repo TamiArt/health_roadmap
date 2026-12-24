@@ -131,4 +131,29 @@ describe("server backup validation", () => {
     for (let index = 0; index < 82; index += 1) cursor = cursor.next = {};
     assert.equal(validateBackupPayload({ ...valid, records: { notificationSettings: nested } }), false);
   });
+  it("accepts adult and child health monitoring records and rejects malformed measurements", () => {
+    const monitoring = [{
+      id: "monitor-1",
+      name: "Blood pressure",
+      nextDueDate: "2026-12-01",
+      lastCheckedDate: "2026-11-24",
+      reminder: { enabled: true, leadDays: 3, time: "09:00" },
+      measurements: [{ id: "reading-1", date: "2026-11-24", value: 120, unit: "mmHg" }],
+    }];
+    const records = {
+      ...valid.records,
+      healthMonitoring: monitoring,
+      "childHealth:child-1:healthMonitoring": [{
+        ...monitoring[0],
+        id: "child-monitor-1",
+        measurements: [{ id: "child-reading-1", date: "2026-11-23", value: 118, unit: "mmHg" }],
+      }],
+    };
+    assert.equal(validateBackupPayload({ ...valid, records }), true);
+
+    const malformed = structuredClone(records);
+    malformed.healthMonitoring[0].measurements[0].date = "2026-02-30";
+    assert.equal(validateBackupPayload({ ...valid, records: malformed }), false);
+  });
+
 });
