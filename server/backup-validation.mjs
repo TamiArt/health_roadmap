@@ -80,7 +80,7 @@ function validateRecord(key, value) {
     if (baseKey === "healthMonitoring") return value.every(item => {
       const reminder = item.reminder;
       const readings = item.measurements ?? [];
-      (item.nextDueDate === undefined || item.nextDueDate === "" || validDate(item.nextDueDate)) &&
+      return (item.nextDueDate === undefined || item.nextDueDate === "" || validDate(item.nextDueDate)) &&
         (item.lastCheckedDate === undefined || item.lastCheckedDate === "" || validDate(item.lastCheckedDate)) &&
         (reminder === undefined || (isRecord(reminder) && typeof reminder.enabled === "boolean" &&
           Number.isInteger(reminder.leadDays) && reminder.leadDays >= 0 && reminder.leadDays <= 365 &&
