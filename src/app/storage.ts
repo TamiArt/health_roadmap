@@ -487,10 +487,10 @@ function validateRecordValue(key: string, value: unknown): void {
             typeof item.doctorSurname !== "string" || !item.doctorSurname.trim() || item.doctorSurname.length > 100 ||
             typeof item.result !== "string" || !item.result.trim() || item.result.length > 5000 ||
             !Array.isArray(item.attachments) || item.attachments.length > 3 || !hasUniqueIds(item.attachments)) return true;
-        return item.attachments.some(file => !isPlainRecord(file) || typeof file.name !== "string" ||
-          typeof file.mimeType !== "string" || !isPlainRecord(file.blob) ||
+        return item.attachments.some(file => !isPlainRecord(file) || typeof file.name !== "string" || file.name.length > 255 ||
+          typeof file.mimeType !== "string" || !["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.mimeType) ||
           !((typeof Blob !== "undefined" && file.blob instanceof Blob) ||
-            (file.blob.__lifeMapsBlob === true && typeof file.blob.base64 === "string" && typeof file.blob.mimeType === "string")));
+            (isPlainRecord(file.blob) && file.blob.__lifeMapsBlob === true && typeof file.blob.base64 === "string" && file.blob.mimeType === file.mimeType)));
       });
       if (invalid) throw new Error(`Архив УЗИ повреждён: ${key}.`);
     }
