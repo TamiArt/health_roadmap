@@ -20,7 +20,16 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
   const [gender, setGender] = useState<"f"|"m">(defaultGender);
   const [openStage, setOpenStage] = useState<string|null>(null);
   const [uploads, setUploads, uploadsReady, uploadsError, uploadsConflict] = usePersistentState<Record<string, UploadedResult[]>>(storageKey, {});
-  const [measurements, setMeasurements, measurementsReady, measurementsError, measurementsConflict] = usePersistentState<Record<string, LabMeasurement[]>>(storageKey.replace(/[lL]abUploads$/, "labMeasurements"), {});
+  // Keep the "Lab" prefix intact: gynecologyLabMeasurements and urologyLabMeasurements
+  // are explicit backup/sync keys and must not be silently lower-cased.
+  const measurementsKey = storageKey.replace(/Uploads$/, "Measurements");
+  const customTestsKey = storageKey.replace(/Uploads$/, "CustomTests");
+  const [measurements, setMeasurements, measurementsReady, measurementsError, measurementsConflict] = usePersistentState<Record<string, LabMeasurement[]>>(measurementsKey, {});
+  const [customTests, setCustomTests, customTestsReady, customTestsError, customTestsConflict] = usePersistentState<Array<{ id: string; name: string; what: string; frequency: string; gender: "all"|"f"|"m" }>>(customTestsKey, []);
+  const [showCustomTestForm, setShowCustomTestForm] = useState(false);
+  const [customTestName, setCustomTestName] = useState("");
+  const [customTestWhat, setCustomTestWhat] = useState("");
+  const [customTestFrequency, setCustomTestFrequency] = useState("По назначению врача");
   const [measurementTestId, setMeasurementTestId] = useState<string | null>(null);
   const [editingMeasurementId, setEditingMeasurementId] = useState<string | null>(null);
   const [measurementDate, setMeasurementDate] = useState(() => {
@@ -44,7 +53,22 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
   useEffect(() => () => {
     objectUrls.forEach(url => URL.revokeObjectURL(url));
   }, [objectUrls]);
-  const allStages = stages ?? getLabStages();
+  const baseStages = stages ?? getLabStages();
+  const customStage: LifeStage | null = customTests.length ? {
+    id: "custom",
+    label: "Мои анализы",
+    age: "добавлены вами",
+    tests: customTests.map(test => ({
+      id: test.id,
+      conceptId: `custom-${test.id}`,
+      name: test.name,
+      what: test.what,
+      frequency: test.frequency,
+      gender: test.gender,
+      priority: "i" as const,
+    })),
+  } : null;
+  const allStages = customStage ? [...baseStages, customStage] : baseStages;
   const currentDate = new Date();
   const todayIsoDate = `${currentDate.getFullYear()}-${String(currentDate.getMonth()+1).padStart(2,"0")}-${String(currentDate.getDate()).padStart(2,"0")}`;
 
@@ -82,6 +106,39 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
       setUploads(prev => ({ ...prev, [id]:[...(prev[id] ?? []), result] }));
     }
     e.target.value="";
+  }
+
+  function saveCustomTest(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!customTestsReady || customTestsError) return;
+    const name = customTestName.trim();
+    const what = customTestWhat.trim();
+    const frequency = customTestFrequency.trim() || "По назначению врача";
+    if (!name || name.length > 100 || what.length > 300 || frequency.length > 100) return;
+    const record = {
+      id: `custom-${createId()}`,
+      name,
+      what: what || "Добавлено пользователем. Необходимость и интерпретацию обсудите с врачом.",
+      frequency,
+      // In the general list, the item is visible for either gender. In a
+      // specialist list it inherits that list's gender.
+      gender: (stages ? defaultGender : "all") as "all"|"f"|"m",
+    };
+    setCustomTests(previous => [...previous, record]);
+    setCustomTestName("");
+    setCustomTestWhat("");
+    setCustomTestFrequency("По назначению врача");
+    setShowCustomTestForm(false);
+    setOpenStage("custom");
+  }
+
+  function removeCustomTest(testId: string, testName: string) {
+    if (!customTests.some(test => test.id === testId) ||
+        !window.confirm(`Удалить «${testName}» вместе с его результатами и файлами?`)) return;
+    setCustomTests(previous => previous.filter(test => test.id !== testId));
+    setMeasurements(previous => { const next = { ...previous }; delete next[testId]; return next; });
+    setUploads(previous => { const next = { ...previous }; delete next[testId]; return next; });
+    if (measurementTestId === testId) setMeasurementTestId(null);
   }
 
   function startMeasurement(testId: string, existing?: LabMeasurement) {
@@ -150,8 +207,34 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
   return (
     <div>
       <input ref={fileRef} type="file" aria-label="Загрузить результат анализа" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif,.pdf" className="hidden" onChange={handleFile} />
-      {(uploadError || uploadsError || measurementsError) && <p role="alert" className="mb-3 text-xs text-red-600">{uploadError ?? uploadsError ?? measurementsError}</p>}
-      {(uploadsConflict || measurementsConflict) && <p role="status" aria-live="polite" className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Данные были изменены в другой вкладке. Загружена последняя сохранённая версия; ваше изменение не сохранено — повторите его.</p>}
+      {(uploadError || uploadsError || measurementsError || customTestsError) && <p role="alert" className="mb-3 text-xs text-red-600">{uploadError ?? uploadsError ?? measurementsError ?? customTestsError}</p>}
+      {(uploadsConflict || measurementsConflict || customTestsConflict) && <p role="status" aria-live="polite" className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Данные были изменены в другой вкладке. Загружена последняя сохранённая версия; ваше изменение не сохранено — повторите его.</p>}
+      <div className="mb-3">
+        <button type="button" onClick={() => setShowCustomTestForm(open => !open)} disabled={!customTestsReady || !!customTestsError}
+          className="rounded-lg border border-primary/30 px-3 py-2 text-xs font-medium text-primary hover:bg-primary/5 disabled:opacity-50">
+          {showCustomTestForm ? "Отмена" : "+ Добавить свой анализ"}
+        </button>
+        {showCustomTestForm && (
+          <form onSubmit={saveCustomTest} className="mt-2 rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-2">
+            <label className="block text-xs text-muted-foreground">Название анализа
+              <input aria-label="Название собственного анализа" value={customTestName} onChange={event => setCustomTestName(event.target.value)}
+                maxLength={100} required placeholder="Например, генетическое исследование"
+                className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground"/>
+            </label>
+            <label className="block text-xs text-muted-foreground">Описание (необязательно)
+              <textarea aria-label="Описание собственного анализа" value={customTestWhat} onChange={event => setCustomTestWhat(event.target.value)}
+                maxLength={300} rows={2} placeholder="Для чего назначен анализ"
+                className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground"/>
+            </label>
+            <label className="block text-xs text-muted-foreground">Когда сдавать (необязательно)
+              <input aria-label="Периодичность собственного анализа" value={customTestFrequency} onChange={event => setCustomTestFrequency(event.target.value)}
+                maxLength={100} placeholder="По назначению врача"
+                className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground"/>
+            </label>
+            <button type="submit" className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground">Сохранить анализ в список</button>
+          </form>
+        )}
+      </div>
       {!stages && (
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
           <div className="flex gap-1 p-1 bg-muted rounded-lg">
@@ -248,6 +331,8 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
                             )}
                           </div>
                           <div className="shrink-0 flex flex-col gap-1.5">
+                            {customTests.some(item => item.id === test.id) && <button type="button" onClick={() => removeCustomTest(test.id, test.name)}
+                              className="text-[10px] text-red-600 hover:underline">Удалить свой анализ</button>}
                             <button type="button" onClick={() => startMeasurement(test.id)} disabled={!measurementsReady || !!measurementsError} className="flex items-center justify-center gap-1 text-xs px-2 py-1.5 rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50 transition-all disabled:opacity-50">+ Значение</button>
                             <button type="button" onClick={() => triggerUpload(test.id)} disabled={!uploadsReady || !!uploadsError} className="flex items-center justify-center gap-1 text-xs px-2 py-1.5 rounded-lg border border-border hover:border-primary/50 hover:text-primary text-muted-foreground transition-all disabled:opacity-50">
                               <Upload size={11}/>Файл
