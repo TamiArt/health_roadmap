@@ -56,6 +56,25 @@ describe("server backup validation", () => {
     assert.equal(validateBackupPayload({ ...valid, records: { "childHealth:missing:healthEvents": [] } }), false);
   });
 
+  it("accepts valid custom lab lists for adult and child profiles and rejects malformed entries", () => {
+    const records = {
+      ...valid.records,
+      labCustomTests: [{ id: "custom-1", name: "Additional test", what: "Clinician requested", frequency: "As directed", gender: "all" }],
+      gynecologyLabCustomTests: [{ id: "custom-gyn-1", name: "Gynecology test", what: "", frequency: "As directed", gender: "f" }],
+      "childHealth:child-1:labCustomTests": [{ id: "custom-child-1", name: "Child test", what: "", frequency: "As directed", gender: "all" }],
+      "childHealth:child-1:urologyLabCustomTests": [{ id: "custom-uro-child-1", name: "Urology test", what: "", frequency: "As directed", gender: "m" }],
+    };
+    assert.equal(validateBackupPayload({ ...valid, records }), true);
+    assert.equal(validateBackupPayload({ ...valid, records: {
+      ...records,
+      labCustomTests: [{ id: "bad", name: "   ", what: "", frequency: "", gender: "all" }],
+    } }), false);
+    assert.equal(validateBackupPayload({ ...valid, records: {
+      ...records,
+      "childHealth:missing:labCustomTests": [],
+    } }), false);
+  });
+
   it("accepts dated vaccination history in adult and child profiles", () => {
     const records = {
       ...valid.records,
