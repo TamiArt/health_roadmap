@@ -23,6 +23,15 @@ const today = () => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
+function mimeTypeForFile(file: File): string {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  const byExtension: Record<string, string> = {
+    pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+    webp: "image/webp", gif: "image/gif",
+  };
+  return file.type || byExtension[extension ?? ""] || "application/octet-stream";
+}
+
 function validateRecord(type: string, date: string, doctorSurname: string, result: string): string | null {
   if (!type.trim() || type.trim().length > 120) return "Укажите вид УЗИ.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Укажите корректную дату исследования.";
@@ -117,7 +126,7 @@ export function UltrasoundTab({ storageKey = "ultrasoundRecords" }: { storageKey
       ...newFiles.map(file => ({
         id: createId(),
         name: file.name,
-        mimeType: file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream"),
+        mimeType: mimeTypeForFile(file),
         blob: file,
       })),
     ];
