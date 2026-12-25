@@ -34,7 +34,7 @@ test("rejects unsupported lab attachments and accepts a valid PDF", async ({ pag
   await page.getByRole("button", { name: "Базовые — при рождении" }).click();
 
   await page.getByRole("button", { name: "Файл" }).first().click();
-  await page.locator('input[aria-label="Загрузить результат анализа"]').setInputFiles({
+  await page.getByRole("tabpanel", { name: "Анализы" }).getByLabel("Загрузить результат анализа").setInputFiles({
     name: "unsafe.svg",
     mimeType: "image/svg+xml",
     buffer: Buffer.from("<svg></svg>"),
@@ -42,7 +42,7 @@ test("rejects unsupported lab attachments and accepts a valid PDF", async ({ pag
   await expect(page.getByRole("alert")).toContainText("Поддерживаются только");
 
   await page.getByRole("button", { name: "Файл" }).first().click();
-  await page.locator('input[aria-label="Загрузить результат анализа"]').setInputFiles({
+  await page.getByRole("tabpanel", { name: "Анализы" }).getByLabel("Загрузить результат анализа").setInputFiles({
     name: "lab-result.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4 test"),
@@ -366,21 +366,29 @@ test("supports arrow-key navigation across adult health tabs", async ({ page }) 
 
   const tabs = page.getByRole("tablist", { name: "Разделы навигатора здоровья" });
   const prevention = tabs.getByRole("tab", { name: "Профилактика" });
+  const gynecology = tabs.getByRole("tab", { name: "Гинеколог" });
+  const urology = tabs.getByRole("tab", { name: "Уролог" });
   const labs = tabs.getByRole("tab", { name: "Анализы" });
 
   await expect(prevention).toHaveAttribute("tabindex", "0");
   await expect(labs).toHaveAttribute("tabindex", "-1");
   await prevention.focus();
   await page.keyboard.press("ArrowRight");
+  await expect(gynecology).toBeFocused();
+  await expect(gynecology).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowRight");
+  await expect(urology).toBeFocused();
+  await expect(urology).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowRight");
   await expect(labs).toBeFocused();
   await expect(labs).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowLeft");
+  await expect(urology).toBeFocused();
+  await page.keyboard.press("Home");
   await expect(prevention).toBeFocused();
   await expect(prevention).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("End");
   await expect(tabs.getByRole("tab", { name: "История" })).toBeFocused();
-  await page.keyboard.press("Home");
-  await expect(prevention).toBeFocused();
 });
 
 test("opens a child profile card with the keyboard", async ({ page }) => {
@@ -1366,4 +1374,36 @@ test("keeps navigation and every primary section usable on tablet widths", async
         .toBeLessThanOrEqual(dimensions.mainClient);
     }
   }
+});
+
+
+test("shows separate gynecology and urology catalogues and persists preventive checklist status", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Здоровье", exact: true }).click();
+  await page.getByRole("tab", { name: "Профилактика", exact: true }).click();
+
+  await page.getByRole("button", { name: /20 лет/ }).click();
+  const cytologyChecklist = page.getByRole("checkbox", { name: "Цитология шейки матки — для женщин: выполнено" });
+  await expect(cytologyChecklist).toBeVisible();
+  await cytologyChecklist.check();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Здоровье", exact: true }).click();
+  await page.getByRole("tab", { name: "Профилактика", exact: true }).click();
+  await page.getByRole("button", { name: /20 лет/ }).click();
+  await expect(page.getByRole("checkbox", { name: "Цитология шейки матки — для женщин: выполнено" })).toBeChecked();
+
+  await page.getByRole("tab", { name: "Гинеколог", exact: true }).click();
+  await page.getByRole("button", { name: /Гинеколог: анализы и скрининг/ }).click();
+  await expect(page.getByText("Цитологическое исследование шейки матки (ПАП-тест)", { exact: true })).toBeVisible();
+  await page.getByTestId("lab-test-gyn-cytology-20").getByRole("button", { name: "+ Значение", exact: true }).click();
+  await page.getByLabel("Значение результата").fill("NILM");
+  await page.getByRole("button", { name: "Сохранить результат" }).click();
+  await expect(page.getByText("NILM", { exact: true })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Уролог", exact: true }).click();
+  await page.getByRole("button", { name: /Уролог: анализы и скрининг/ }).click();
+  await expect(page.getByText("ПСА общий (простат-специфический антиген)", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Гинеколог", exact: true }).click();
+  await expect(page.getByText("NILM", { exact: true })).toBeVisible();
 });

@@ -23,13 +23,13 @@ test("catalog lab measurements and uploaded reports support edit, replacement an
   await expect(page.getByText("5.6 ммоль/л", { exact: true })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Файл" }).first().click();
-  await page.locator('input[aria-label="Загрузить результат анализа"]').setInputFiles({
+  await page.getByRole("tabpanel", { name: "Анализы" }).getByLabel("Загрузить результат анализа").setInputFiles({
     name: "catalog-report.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 original"),
   });
   await expect(page.getByRole("link", { name: "catalog-report.pdf" })).toBeVisible();
   page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Заменить файл catalog-report.pdf" }).click();
-  await page.locator('input[aria-label="Загрузить результат анализа"]').setInputFiles({
+  await page.getByRole("tabpanel", { name: "Анализы" }).getByLabel("Загрузить результат анализа").setInputFiles({
     name: "catalog-report-updated.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 replacement"),
   });
   await expect(page.getByRole("link", { name: "catalog-report-updated.pdf" })).toBeVisible();

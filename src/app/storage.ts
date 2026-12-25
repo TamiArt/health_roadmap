@@ -56,6 +56,11 @@ const ALLOWED_KEYS = new Set([
   "adultToothData",
   "labUploads",
   "labMeasurements",
+  "preventiveChecklist",
+  "gynecologyLabUploads",
+  "gynecologyLabMeasurements",
+  "urologyLabUploads",
+  "urologyLabMeasurements",
   "healthEvents",
   "healthMonitoring",
   "labResultEntries",
@@ -236,7 +241,7 @@ function versionMedicalValue(key: string, previous: unknown, next: unknown, tomb
   if (VERSIONED_COLLECTION_KEYS.has(shortKey) && Array.isArray(next)) {
     return versionCollection(key, previous, next, tombstones, now);
   }
-  if ((shortKey === "labMeasurements" || shortKey === "labUploads") && next && typeof next === "object" && !Array.isArray(next)) {
+  if ((shortKey === "labMeasurements" || shortKey === "labUploads" || shortKey.endsWith("LabMeasurements") || shortKey.endsWith("LabUploads")) && next && typeof next === "object" && !Array.isArray(next)) {
     const entries = Object.entries(next as Record<string, unknown>);
     if (!entries.every(([, values]) => Array.isArray(values))) return next;
     const oldMap = previous && typeof previous === "object" && !Array.isArray(previous) ? previous as Record<string, unknown> : {};
@@ -530,7 +535,7 @@ function validateRecordValue(key: string, value: unknown): void {
   }
 
   if (!isPlainRecord(value)) throw new Error(`Повреждена запись данных: ${key}`);
-  if (key === "labMeasurements" || key.endsWith(":labMeasurements")) {
+  if (key === "labMeasurements" || key.endsWith(":labMeasurements") || key.endsWith("LabMeasurements")) {
     for (const [testId, measurements] of Object.entries(value)) {
       if (!Array.isArray(measurements) || !hasUniqueIds(measurements) || measurements.some(item => {
         if (!isPlainRecord(item) || typeof item.id !== "string" || typeof item.value !== "string" ||
@@ -542,7 +547,7 @@ function validateRecordValue(key: string, value: unknown): void {
     }
   }
 
-  if (key === "labUploads" || key.endsWith(":labUploads")) {
+  if (key === "labUploads" || key.endsWith(":labUploads") || key.endsWith("LabUploads")) {
     for (const [testId, uploads] of Object.entries(value)) {
       if (!Array.isArray(uploads) || !hasUniqueIds(uploads) || uploads.some(item => {
         if (!isPlainRecord(item) || !isPlainRecord(item.blob)) return true;
