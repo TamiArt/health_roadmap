@@ -6,6 +6,7 @@ import { FAMILY_EVENTS_INIT, FAMILY_MEMBERS_INIT } from "./familyData";
 import type { Child, DentalRecord, VaccineStatus } from "./models";
 import { CURRENT_YEAR, childAgeStages, childAgeVaccines, createId, isValidRequiredText, parseBoundedInteger, DelBtn, EditToggle, INP } from "./shared";
 import { DentalTab, LabTestsTab } from "./HealthSection";
+import { UltrasoundTab } from "./UltrasoundTab";
 import { VaccinesTab } from "./VaccinesTab";
 import { HealthEventsTab, MonitoringTab, ReminderPermission } from "./HealthTrackingTabs";
 import { LabResultsTab } from "./LabResultsTab";
@@ -19,7 +20,7 @@ import { handleTabListKeyDown } from "./tabNavigation";
 
 function ChildHealthView({ child, onBack, initialSource }: { child:Child; onBack:()=>void; initialSource?: { childId: string; source: MedicalHistorySource } | null }) {
   const age = CURRENT_YEAR - child.birthYear;
-  const [tab, setTab] = useState<"tests"|"vaccines"|"dental"|"history"|"events"|"monitoring">(() => initialSource?.source.key.endsWith("labResultEntries") ? "history" : initialSource && initialSource.source.section !== "family" ? initialSource.source.section : "tests");
+  const [tab, setTab] = useState<"tests"|"vaccines"|"dental"|"history"|"events"|"monitoring"|"ultrasound">(() => initialSource?.source.key.endsWith("labResultEntries") ? "history" : initialSource && initialSource.source.section !== "family" ? initialSource.source.section : "tests");
   useEffect(() => {
     if (!initialSource) return;
     setTab(initialSource.source.key.endsWith("labResultEntries") ? "history" : initialSource.source.section !== "family" ? initialSource.source.section : "tests");
@@ -38,8 +39,9 @@ function ChildHealthView({ child, onBack, initialSource }: { child:Child; onBack
   const stages = childAgeStages(age);
   const agePeriod = age<1?"Новорождённый":age<6?"Дошкольник":age<18?"Школьник":"Взрослый";
 
-  const tabs: Array<["tests"|"vaccines"|"dental"|"history"|"events"|"monitoring", string]> = [["tests","Анализы"],["vaccines","Прививки"],["history","История"],["events","События"],["monitoring","На контроле"]];
+  const tabs: Array<["tests"|"vaccines"|"dental"|"history"|"events"|"monitoring"|"ultrasound", string]> = [["tests","Анализы"],["vaccines","Прививки"],["history","История"],["events","События"],["monitoring","На контроле"]];
   if (age>=5) tabs.push(["dental","Стоматолог"]);
+  tabs.push(["ultrasound","УЗИ"]);
 
   if (!vaccineReady || !toothReady) return <div role="status" aria-live="polite" aria-busy="true" className="p-8 text-sm text-muted-foreground">Загрузка данных профиля…</div>;
   if (vaccineError || toothError) return <div role="alert" className="p-8 text-sm text-red-600">{vaccineError ?? toothError}</div>;
@@ -65,6 +67,7 @@ function ChildHealthView({ child, onBack, initialSource }: { child:Child; onBack
       <div id={`${tabsId}-panel-tests`} role="tabpanel" aria-labelledby={`${tabsId}-tab-tests`} hidden={tab !== "tests"}><LabTestsTab stages={stages} defaultGender="f" storageKey={`childHealth:${child.id}:labUploads`}/></div>
       <div id={`${tabsId}-panel-vaccines`} role="tabpanel" aria-labelledby={`${tabsId}-tab-vaccines`} hidden={tab !== "vaccines"}><VaccinesTab statuses={vaccineStatuses} setStatuses={setVaccineStatuses} filterAge={age} recordsStorageKey={`childHealth:${child.id}:vaccineRecords`}/></div>
       {age>=5 && <div id={`${tabsId}-panel-dental`} role="tabpanel" aria-labelledby={`${tabsId}-tab-dental`} hidden={tab !== "dental"}>{toothConflict && <p role="status" className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Стоматологические записи изменены в другой вкладке. Загружена последняя сохранённая версия.</p>}<DentalTab data={toothData} onChange={setToothData}/></div>}
+      <div id={`${tabsId}-panel-ultrasound`} role="tabpanel" aria-labelledby={`${tabsId}-tab-ultrasound`} hidden={tab !== "ultrasound"}><UltrasoundTab storageKey={`childHealth:${child.id}:ultrasoundRecords`}/></div>
       <div id={`${tabsId}-panel-history`} role="tabpanel" aria-labelledby={`${tabsId}-tab-history`} hidden={tab !== "history"}><MedicalHistoryTab storagePrefix={`childHealth:${child.id}:`} profileId={child.id} profileLabel={child.name} onOpenSource={source => { setTab(source.section === "family" ? "history" : source.section); const target = `medical-source-${source.section}-${source.recordId}`; window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "center" }), 0); }}/><div className="mt-6"><LabResultsTab storageKey={`childHealth:${child.id}:labResultEntries`}/></div></div>
       <div id={`${tabsId}-panel-events`} role="tabpanel" aria-labelledby={`${tabsId}-tab-events`} hidden={tab !== "events"}><HealthEventsTab storageKey={`childHealth:${child.id}:healthEvents`}/></div>
       <div id={`${tabsId}-panel-monitoring`} role="tabpanel" aria-labelledby={`${tabsId}-tab-monitoring`} hidden={tab !== "monitoring"}><MonitoringTab storageKey={`childHealth:${child.id}:healthMonitoring`}/></div>
