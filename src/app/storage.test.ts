@@ -110,12 +110,14 @@ describe("local backup schema", () => {
     expect(isAllowedRecordKey("labCustomTests")).toBe(true);
     expect(isAllowedRecordKey("childHealth:child-1:labCustomTests")).toBe(true);
     expect(isAllowedRecordKey("childHealth:child-1:gynecologyLabCustomTests")).toBe(true);
+    expect(isAllowedRecordKey("childHealth:child-1:urologyLabCustomTests")).toBe(true);
     expect(isAllowedRecordKey("childHealth:child-1:privateNotes")).toBe(false);
     expect(isAllowedRecordKey("credentials")).toBe(false);
   });
 
   it("preserves preventive completion and separate gynecology/urology records in backups", () => {
     const records = {
+      children: [{ id: "child-1", name: "Ребёнок", birthYear: 2021, emoji: "🧒" }],
       preventiveChecklist: { "age20-cytology": true, "age40-breast": false },
       gynecologyLabMeasurements: { "gyn-cytology-20": [{ id: "gyn-result", date: "2026-10-01", value: "NILM", unit: "" }] },
       urologyLabMeasurements: { "uro-psa-45": [{ id: "psa-result", date: "2026-10-02", value: "1.2", unit: "нг/мл" }] },
