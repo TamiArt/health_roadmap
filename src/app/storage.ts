@@ -56,6 +56,15 @@ const ALLOWED_KEYS = new Set([
   "adultToothData",
   "labUploads",
   "labMeasurements",
+  "preventiveChecklist",
+  "gynecologyLabUploads",
+  "gynecologyLabMeasurements",
+  "gynecologyLabCustomTests",
+  "urologyLabUploads",
+  "urologyLabMeasurements",
+  "urologyLabCustomTests",
+  "labCustomTests",
+  "ultrasoundRecords",
   "healthEvents",
   "healthMonitoring",
   "labResultEntries",
@@ -65,7 +74,7 @@ const ALLOWED_KEYS = new Set([
 ]);
 
 export function isAllowedRecordKey(key: string): boolean {
-  return ALLOWED_KEYS.has(key) || /^childHealth:[a-zA-Z0-9_-]+:(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/.test(key);
+  return ALLOWED_KEYS.has(key) || /^childHealth:[a-zA-Z0-9_-]+:(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|ultrasoundRecords|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/.test(key);
 }
 
 let databasePromise: Promise<IDBDatabase> | undefined;
@@ -236,7 +245,7 @@ function versionMedicalValue(key: string, previous: unknown, next: unknown, tomb
   if (VERSIONED_COLLECTION_KEYS.has(shortKey) && Array.isArray(next)) {
     return versionCollection(key, previous, next, tombstones, now);
   }
-  if ((shortKey === "labMeasurements" || shortKey === "labUploads") && next && typeof next === "object" && !Array.isArray(next)) {
+  if ((shortKey === "labMeasurements" || shortKey === "labUploads" || shortKey.endsWith("LabMeasurements") || shortKey.endsWith("LabUploads")) && next && typeof next === "object" && !Array.isArray(next)) {
     const entries = Object.entries(next as Record<string, unknown>);
     if (!entries.every(([, values]) => Array.isArray(values))) return next;
     const oldMap = previous && typeof previous === "object" && !Array.isArray(previous) ? previous as Record<string, unknown> : {};
@@ -457,11 +466,33 @@ function validateRecordValue(key: string, value: unknown): void {
     return;
   }
 
-  const arrayKeys = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents"]);
-  const arrayKey = arrayKeys.has(key) || [...arrayKeys].some(name => key.endsWith(`:${name}`));
+  const arrayKeys = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents", "ultrasoundRecords"]);
+  const isCustomLabTestsKey = key === "labCustomTests" || key.endsWith("LabCustomTests") || key.endsWith(":labCustomTests");
+  const arrayKey = arrayKeys.has(key) || [...arrayKeys].some(name => key.endsWith(`:${name}`)) || isCustomLabTestsKey;
   if (arrayKey) {
     if (!Array.isArray(value) || !hasUniqueIds(value)) {
       throw new Error(`В списке ${key} обнаружены некорректные или повторяющиеся идентификаторы.`);
+    }
+    if (isCustomLabTestsKey && value.some(item => !isPlainRecord(item) ||
+        typeof item.name !== "string" || !item.name.trim() || item.name.length > 100 ||
+        typeof item.what !== "string" || item.what.length > 300 ||
+        typeof item.frequency !== "string" || item.frequency.length > 100 ||
+        !["all", "f", "m"].includes(String(item.gender)))) {
+      throw new Error(`Список пользовательских анализов повреждён: ${key}.`);
+    }
+    if (key === "ultrasoundRecords" || key.endsWith(":ultrasoundRecords")) {
+      const invalid = value.some(item => {
+        if (!isPlainRecord(item) || typeof item.type !== "string" || !item.type.trim() || item.type.length > 120 ||
+            typeof item.date !== "string" || !isValidBackupDate(item.date) ||
+            typeof item.doctorSurname !== "string" || !item.doctorSurname.trim() || item.doctorSurname.length > 100 ||
+            typeof item.result !== "string" || !item.result.trim() || item.result.length > 5000 ||
+            !Array.isArray(item.attachments) || item.attachments.length > 3 || !hasUniqueIds(item.attachments)) return true;
+        return item.attachments.some(file => !isPlainRecord(file) || typeof file.name !== "string" || file.name.length > 255 ||
+          typeof file.mimeType !== "string" || !["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.mimeType) ||
+          !((typeof Blob !== "undefined" && file.blob instanceof Blob) ||
+            (isPlainRecord(file.blob) && file.blob.__lifeMapsBlob === true && typeof file.blob.base64 === "string" && file.blob.mimeType === file.mimeType)));
+      });
+      if (invalid) throw new Error(`Архив УЗИ повреждён: ${key}.`);
     }
     if (key === "calendarEvents" || key.endsWith(":calendarEvents")) {
       const types = new Set(["appointment", "examination", "lab", "vaccination", "medication", "treatment", "other"]);
@@ -530,7 +561,7 @@ function validateRecordValue(key: string, value: unknown): void {
   }
 
   if (!isPlainRecord(value)) throw new Error(`Повреждена запись данных: ${key}`);
-  if (key === "labMeasurements" || key.endsWith(":labMeasurements")) {
+  if (key === "labMeasurements" || key.endsWith(":labMeasurements") || key.endsWith("LabMeasurements")) {
     for (const [testId, measurements] of Object.entries(value)) {
       if (!Array.isArray(measurements) || !hasUniqueIds(measurements) || measurements.some(item => {
         if (!isPlainRecord(item) || typeof item.id !== "string" || typeof item.value !== "string" ||
@@ -542,7 +573,7 @@ function validateRecordValue(key: string, value: unknown): void {
     }
   }
 
-  if (key === "labUploads" || key.endsWith(":labUploads")) {
+  if (key === "labUploads" || key.endsWith(":labUploads") || key.endsWith("LabUploads")) {
     for (const [testId, uploads] of Object.entries(value)) {
       if (!Array.isArray(uploads) || !hasUniqueIds(uploads) || uploads.some(item => {
         if (!isPlainRecord(item) || !isPlainRecord(item.blob)) return true;

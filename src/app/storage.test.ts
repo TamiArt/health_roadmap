@@ -100,8 +100,61 @@ describe("local backup schema", () => {
     expect(isAllowedRecordKey("childHealth:child-1:labUploads")).toBe(true);
     expect(isAllowedRecordKey("labMeasurements")).toBe(true);
     expect(isAllowedRecordKey("childHealth:child-1:labMeasurements")).toBe(true);
+    expect(isAllowedRecordKey("preventiveChecklist")).toBe(true);
+    expect(isAllowedRecordKey("gynecologyLabUploads")).toBe(true);
+    expect(isAllowedRecordKey("gynecologyLabMeasurements")).toBe(true);
+    expect(isAllowedRecordKey("gynecologyLabCustomTests")).toBe(true);
+    expect(isAllowedRecordKey("urologyLabUploads")).toBe(true);
+    expect(isAllowedRecordKey("urologyLabMeasurements")).toBe(true);
+    expect(isAllowedRecordKey("urologyLabCustomTests")).toBe(true);
+    expect(isAllowedRecordKey("labCustomTests")).toBe(true);
+    expect(isAllowedRecordKey("childHealth:child-1:labCustomTests")).toBe(true);
+    expect(isAllowedRecordKey("childHealth:child-1:gynecologyLabCustomTests")).toBe(true);
+    expect(isAllowedRecordKey("childHealth:child-1:urologyLabCustomTests")).toBe(true);
+    expect(isAllowedRecordKey("ultrasoundRecords")).toBe(true);
+    expect(isAllowedRecordKey("childHealth:child-1:ultrasoundRecords")).toBe(true);
     expect(isAllowedRecordKey("childHealth:child-1:privateNotes")).toBe(false);
     expect(isAllowedRecordKey("credentials")).toBe(false);
+  });
+
+  it("preserves ultrasound reports and up to three encoded attachments in backups", () => {
+    const record = {
+      id: "us-1", type: "УЗИ щитовидной железы", date: "2026-12-20",
+      doctorSurname: "Иванова", result: "УЗ-признаки без очаговых изменений.",
+      attachments: [
+        { id: "us-file-1", name: "image.jpg", mimeType: "image/jpeg", blob: { __lifeMapsBlob: true, mimeType: "image/jpeg", base64: "dGVzdA==" } },
+        { id: "us-file-2", name: "report.pdf", mimeType: "application/pdf", blob: { __lifeMapsBlob: true, mimeType: "application/pdf", base64: "dGVzdA==" } },
+      ],
+    };
+    const payload: BackupPayload = {
+      format: BACKUP_FORMAT, schemaVersion: CURRENT_SCHEMA_VERSION, exportedAt: "2026-12-25T00:00:00.000Z",
+      records: { children: [{ id: "child-1", name: "Ребёнок", birthYear: 2021, emoji: "🧒" }],
+        ultrasoundRecords: [record], "childHealth:child-1:ultrasoundRecords": [{ ...record, id: "child-us-1", attachments: [] }] },
+    };
+    expect(migrateBackup(payload)).toEqual(payload);
+    expect(() => migrateBackup({ ...payload, records: { ultrasoundRecords: [{ ...record, date: "2026-02-30" }] } })).toThrow("Архив УЗИ");
+    expect(() => migrateBackup({ ...payload, records: { ultrasoundRecords: [{ ...record, attachments: [...record.attachments, { ...record.attachments[0], id: "us-file-3" }, { ...record.attachments[0], id: "us-file-4" }] }] } })).toThrow("Архив УЗИ");
+  });
+
+  it("preserves preventive completion and separate gynecology/urology records in backups", () => {
+    const records = {
+      children: [{ id: "child-1", name: "Ребёнок", birthYear: 2021, emoji: "🧒" }],
+      preventiveChecklist: { "age20-cytology": true, "age40-breast": false },
+      gynecologyLabMeasurements: { "gyn-cytology-20": [{ id: "gyn-result", date: "2026-10-01", value: "NILM", unit: "" }] },
+      urologyLabMeasurements: { "uro-psa-45": [{ id: "psa-result", date: "2026-10-02", value: "1.2", unit: "нг/мл" }] },
+      gynecologyLabUploads: { "gyn-cytology-20": [{ id: "gyn-file", name: "cytology.pdf", date: "01.10.2026", isPdf: true, blob: { __lifeMapsBlob: true, mimeType: "application/pdf", base64: "dGVzdA==" } }] },
+      gynecologyLabCustomTests: [{ id: "custom-gyn-1", name: "Дополнительный анализ", what: "По назначению врача", frequency: "По показаниям", gender: "f" }],
+      urologyLabUploads: {},
+      "childHealth:child-1:labCustomTests": [{ id: "custom-child-1", name: "Детский анализ", what: "", frequency: "По назначению врача", gender: "all" }],
+    };
+    const payload: BackupPayload = {
+      format: BACKUP_FORMAT,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      exportedAt: "2026-11-06T00:00:00.000Z",
+      records,
+    };
+
+    expect(migrateBackup(payload).records).toEqual(records);
   });
 
   it("preserves manually entered lab measurements and rejects malformed measurement records", () => {

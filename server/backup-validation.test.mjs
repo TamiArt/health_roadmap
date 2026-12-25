@@ -56,6 +56,50 @@ describe("server backup validation", () => {
     assert.equal(validateBackupPayload({ ...valid, records: { "childHealth:missing:healthEvents": [] } }), false);
   });
 
+  it("accepts valid custom lab lists for adult and child profiles and rejects malformed entries", () => {
+    const records = {
+      ...valid.records,
+      labCustomTests: [{ id: "custom-1", name: "Additional test", what: "Clinician requested", frequency: "As directed", gender: "all" }],
+      gynecologyLabCustomTests: [{ id: "custom-gyn-1", name: "Gynecology test", what: "", frequency: "As directed", gender: "f" }],
+      "childHealth:child-1:labCustomTests": [{ id: "custom-child-1", name: "Child test", what: "", frequency: "As directed", gender: "all" }],
+      "childHealth:child-1:urologyLabCustomTests": [{ id: "custom-uro-child-1", name: "Urology test", what: "", frequency: "As directed", gender: "m" }],
+    };
+    assert.equal(validateBackupPayload({ ...valid, records }), true);
+    assert.equal(validateBackupPayload({ ...valid, records: {
+      ...records,
+      labCustomTests: [{ id: "bad", name: "   ", what: "", frequency: "", gender: "all" }],
+    } }), false);
+    assert.equal(validateBackupPayload({ ...valid, records: {
+      ...records,
+      "childHealth:missing:labCustomTests": [],
+    } }), false);
+  });
+
+  it("validates ultrasound reports and caps attachments at three", () => {
+    const report = {
+      id: "us-1", type: "Abdominal ultrasound", date: "2026-12-20",
+      doctorSurname: "Ivanova", result: "No acute findings.",
+      attachments: [
+        { id: "us-file-1", name: "image.jpg", mimeType: "image/jpeg", blob: { __lifeMapsBlob: true, mimeType: "image/jpeg", base64: "dGVzdA==" } },
+        { id: "us-file-2", name: "report.pdf", mimeType: "application/pdf", blob: { __lifeMapsBlob: true, mimeType: "application/pdf", base64: "dGVzdA==" } },
+      ],
+    };
+    const records = {
+      ...valid.records,
+      ultrasoundRecords: [report],
+      "childHealth:child-1:ultrasoundRecords": [{ ...report, id: "child-us-1", attachments: [] }],
+    };
+    assert.equal(validateBackupPayload({ ...valid, records }), true);
+    assert.equal(validateBackupPayload({ ...valid, records: {
+      ...records,
+      ultrasoundRecords: [{ ...report, attachments: [...report.attachments, { ...report.attachments[0], id: "3" }, { ...report.attachments[0], id: "4" }] }],
+    } }), false);
+    assert.equal(validateBackupPayload({ ...valid, records: {
+      ...records,
+      ultrasoundRecords: [{ ...report, doctorSurname: "  " }],
+    } }), false);
+  });
+
   it("accepts dated vaccination history in adult and child profiles", () => {
     const records = {
       ...valid.records,
@@ -131,4 +175,29 @@ describe("server backup validation", () => {
     for (let index = 0; index < 82; index += 1) cursor = cursor.next = {};
     assert.equal(validateBackupPayload({ ...valid, records: { notificationSettings: nested } }), false);
   });
+  it("accepts adult and child health monitoring records and rejects malformed measurements", () => {
+    const monitoring = [{
+      id: "monitor-1",
+      name: "Blood pressure",
+      nextDueDate: "2026-12-01",
+      lastCheckedDate: "2026-11-24",
+      reminder: { enabled: true, leadDays: 3, time: "09:00" },
+      measurements: [{ id: "reading-1", date: "2026-11-24", value: 120, unit: "mmHg" }],
+    }];
+    const records = {
+      ...valid.records,
+      healthMonitoring: monitoring,
+      "childHealth:child-1:healthMonitoring": [{
+        ...monitoring[0],
+        id: "child-monitor-1",
+        measurements: [{ id: "child-reading-1", date: "2026-11-23", value: 118, unit: "mmHg" }],
+      }],
+    };
+    assert.equal(validateBackupPayload({ ...valid, records }), true);
+
+    const malformed = structuredClone(records);
+    malformed.healthMonitoring[0].measurements[0].date = "2026-02-30";
+    assert.equal(validateBackupPayload({ ...valid, records: malformed }), false);
+  });
+
 });

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { CheckCircle, ChevronRight, FileText, Image as ImageIcon, Upload, X, Trash2 } from "lucide-react";
+import { ChevronRight, FileText, Image as ImageIcon, Upload, X, Trash2 } from "lucide-react";
 import { HEALTH_ROADMAP } from "./healthData";
 import { getLabStages } from "./labCatalog";
 import type { LifeStage } from "./labCatalog";
@@ -13,6 +13,7 @@ import { LabIndicatorTrend } from "./LabIndicatorTrend";
 import { MedicalHistoryTab } from "./MedicalHistoryTab";
 import { VaccinesTab } from "./VaccinesTab";
 import { handleTabListKeyDown } from "./tabNavigation";
+import { UltrasoundTab } from "./UltrasoundTab";
 
 // ─── Lab Tests Tab ────────────────────────────────────────────────────────────
 
@@ -20,7 +21,16 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
   const [gender, setGender] = useState<"f"|"m">(defaultGender);
   const [openStage, setOpenStage] = useState<string|null>(null);
   const [uploads, setUploads, uploadsReady, uploadsError, uploadsConflict] = usePersistentState<Record<string, UploadedResult[]>>(storageKey, {});
-  const [measurements, setMeasurements, measurementsReady, measurementsError, measurementsConflict] = usePersistentState<Record<string, LabMeasurement[]>>(storageKey.replace(/labUploads$/, "labMeasurements"), {});
+  // Keep the "Lab" prefix intact: gynecologyLabMeasurements and urologyLabMeasurements
+  // are explicit backup/sync keys and must not be silently lower-cased.
+  const measurementsKey = storageKey.replace(/Uploads$/, "Measurements");
+  const customTestsKey = storageKey.replace(/Uploads$/, "CustomTests");
+  const [measurements, setMeasurements, measurementsReady, measurementsError, measurementsConflict] = usePersistentState<Record<string, LabMeasurement[]>>(measurementsKey, {});
+  const [customTests, setCustomTests, customTestsReady, customTestsError, customTestsConflict] = usePersistentState<Array<{ id: string; name: string; what: string; frequency: string; gender: "all"|"f"|"m" }>>(customTestsKey, []);
+  const [showCustomTestForm, setShowCustomTestForm] = useState(false);
+  const [customTestName, setCustomTestName] = useState("");
+  const [customTestWhat, setCustomTestWhat] = useState("");
+  const [customTestFrequency, setCustomTestFrequency] = useState("По назначению врача");
   const [measurementTestId, setMeasurementTestId] = useState<string | null>(null);
   const [editingMeasurementId, setEditingMeasurementId] = useState<string | null>(null);
   const [measurementDate, setMeasurementDate] = useState(() => {
@@ -44,7 +54,22 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
   useEffect(() => () => {
     objectUrls.forEach(url => URL.revokeObjectURL(url));
   }, [objectUrls]);
-  const allStages = stages ?? getLabStages();
+  const baseStages = stages ?? getLabStages();
+  const customStage: LifeStage | null = customTests.length ? {
+    id: "custom",
+    label: "Мои анализы",
+    age: "добавлены вами",
+    tests: customTests.map(test => ({
+      id: test.id,
+      conceptId: `custom-${test.id}`,
+      name: test.name,
+      what: test.what,
+      frequency: test.frequency,
+      gender: test.gender,
+      priority: "i" as const,
+    })),
+  } : null;
+  const allStages = customStage ? [...baseStages, customStage] : baseStages;
   const currentDate = new Date();
   const todayIsoDate = `${currentDate.getFullYear()}-${String(currentDate.getMonth()+1).padStart(2,"0")}-${String(currentDate.getDate()).padStart(2,"0")}`;
 
@@ -82,6 +107,39 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
       setUploads(prev => ({ ...prev, [id]:[...(prev[id] ?? []), result] }));
     }
     e.target.value="";
+  }
+
+  function saveCustomTest(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!customTestsReady || customTestsError) return;
+    const name = customTestName.trim();
+    const what = customTestWhat.trim();
+    const frequency = customTestFrequency.trim() || "По назначению врача";
+    if (!name || name.length > 100 || what.length > 300 || frequency.length > 100) return;
+    const record = {
+      id: `custom-${createId()}`,
+      name,
+      what: what || "Добавлено пользователем. Необходимость и интерпретацию обсудите с врачом.",
+      frequency,
+      // In the general list, the item is visible for either gender. In a
+      // specialist list it inherits that list's gender.
+      gender: (stages ? defaultGender : "all") as "all"|"f"|"m",
+    };
+    setCustomTests(previous => [...previous, record]);
+    setCustomTestName("");
+    setCustomTestWhat("");
+    setCustomTestFrequency("По назначению врача");
+    setShowCustomTestForm(false);
+    setOpenStage("custom");
+  }
+
+  function removeCustomTest(testId: string, testName: string) {
+    if (!customTests.some(test => test.id === testId) ||
+        !window.confirm(`Удалить «${testName}» вместе с его результатами и файлами?`)) return;
+    setCustomTests(previous => previous.filter(test => test.id !== testId));
+    setMeasurements(previous => { const next = { ...previous }; delete next[testId]; return next; });
+    setUploads(previous => { const next = { ...previous }; delete next[testId]; return next; });
+    if (measurementTestId === testId) setMeasurementTestId(null);
   }
 
   function startMeasurement(testId: string, existing?: LabMeasurement) {
@@ -150,8 +208,34 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
   return (
     <div>
       <input ref={fileRef} type="file" aria-label="Загрузить результат анализа" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif,.pdf" className="hidden" onChange={handleFile} />
-      {(uploadError || uploadsError || measurementsError) && <p role="alert" className="mb-3 text-xs text-red-600">{uploadError ?? uploadsError ?? measurementsError}</p>}
-      {(uploadsConflict || measurementsConflict) && <p role="status" aria-live="polite" className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Данные были изменены в другой вкладке. Загружена последняя сохранённая версия; ваше изменение не сохранено — повторите его.</p>}
+      {(uploadError || uploadsError || measurementsError || customTestsError) && <p role="alert" className="mb-3 text-xs text-red-600">{uploadError ?? uploadsError ?? measurementsError ?? customTestsError}</p>}
+      {(uploadsConflict || measurementsConflict || customTestsConflict) && <p role="status" aria-live="polite" className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Данные были изменены в другой вкладке. Загружена последняя сохранённая версия; ваше изменение не сохранено — повторите его.</p>}
+      <div className="mb-3">
+        <button type="button" onClick={() => setShowCustomTestForm(open => !open)} disabled={!customTestsReady || !!customTestsError}
+          className="rounded-lg border border-primary/30 px-3 py-2 text-xs font-medium text-primary hover:bg-primary/5 disabled:opacity-50">
+          {showCustomTestForm ? "Отмена" : "+ Добавить свой анализ"}
+        </button>
+        {showCustomTestForm && (
+          <form onSubmit={saveCustomTest} className="mt-2 rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-2">
+            <label className="block text-xs text-muted-foreground">Название анализа
+              <input aria-label="Название собственного анализа" value={customTestName} onChange={event => setCustomTestName(event.target.value)}
+                maxLength={100} required placeholder="Например, генетическое исследование"
+                className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground"/>
+            </label>
+            <label className="block text-xs text-muted-foreground">Описание (необязательно)
+              <textarea aria-label="Описание собственного анализа" value={customTestWhat} onChange={event => setCustomTestWhat(event.target.value)}
+                maxLength={300} rows={2} placeholder="Для чего назначен анализ"
+                className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground"/>
+            </label>
+            <label className="block text-xs text-muted-foreground">Когда сдавать (необязательно)
+              <input aria-label="Периодичность собственного анализа" value={customTestFrequency} onChange={event => setCustomTestFrequency(event.target.value)}
+                maxLength={100} placeholder="По назначению врача"
+                className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground"/>
+            </label>
+            <button type="submit" className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground">Сохранить анализ в список</button>
+          </form>
+        )}
+      </div>
       {!stages && (
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
           <div className="flex gap-1 p-1 bg-muted rounded-lg">
@@ -203,15 +287,18 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
                     const ups = uploads[test.id]??[];
                     const values = measurements[test.id]??[];
                     const isRec = test.priority === "r";
+                    const isIndicated = test.priority === "i";
                     return (
-                      <div key={test.id} className="px-4 py-3.5">
+                      <div key={test.id} data-testid={`lab-test-${test.id}`} className="px-4 py-3.5">
                         <div className="flex items-start gap-3">
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-sm font-medium text-foreground">{test.name}</span>
                               {isRec
                                 ? <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-amber-100 text-amber-700">желательно</span>
-                                : <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-rose-100 text-rose-700">необходимо</span>}
+                                : isIndicated
+                                  ? <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-slate-100 text-slate-700">по показаниям</span>
+                                  : <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-rose-100 text-rose-700">необходимо</span>}
                               {test.gender!=="all" && <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${test.gender==="f"?"bg-pink-100 text-pink-700":"bg-blue-100 text-blue-700"}`}>{test.gender==="f"?"♀":"♂"}</span>}
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">{test.what}</p>
@@ -245,6 +332,8 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
                             )}
                           </div>
                           <div className="shrink-0 flex flex-col gap-1.5">
+                            {customTests.some(item => item.id === test.id) && <button type="button" onClick={() => removeCustomTest(test.id, test.name)}
+                              className="text-[10px] text-red-600 hover:underline">Удалить свой анализ</button>}
                             <button type="button" onClick={() => startMeasurement(test.id)} disabled={!measurementsReady || !!measurementsError} className="flex items-center justify-center gap-1 text-xs px-2 py-1.5 rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50 transition-all disabled:opacity-50">+ Значение</button>
                             <button type="button" onClick={() => triggerUpload(test.id)} disabled={!uploadsReady || !!uploadsError} className="flex items-center justify-center gap-1 text-xs px-2 py-1.5 rounded-lg border border-border hover:border-primary/50 hover:text-primary text-muted-foreground transition-all disabled:opacity-50">
                               <Upload size={11}/>Файл
@@ -395,17 +484,18 @@ export function HealthSection({
   setVaccineStatuses: (v: Record<string, VaccineStatus>) => void;
   onNavigate?: (section: Section) => void;
   children?: Child[];
-  initialTab?: "roadmap" | "history" | "tests" | "monitoring";
+  initialTab?: "roadmap" | "history" | "tests" | "monitoring" | "ultrasound";
 }) {
-  const [tab, setTab] = useState<"roadmap"|"tests"|"vaccines"|"dental"|"events"|"monitoring"|"history">(initialTab);
+  const [tab, setTab] = useState<"roadmap"|"gynecology"|"urology"|"tests"|"ultrasound"|"vaccines"|"dental"|"events"|"monitoring"|"history">(initialTab);
   useEffect(() => setTab(initialTab), [initialTab]);
   const tabsId = useId();
-  const tabs = [["roadmap","Профилактика"],["tests","Анализы"],["vaccines","Прививки"],["dental","Стоматолог"],["events","События"],["monitoring","На контроле"],["history","История"]] as const;
-  const [openIdx, setOpenIdx] = useState<number|null>(3);
+  const tabs = [["roadmap","Профилактика"],["gynecology","Гинеколог"],["urology","Уролог"],["tests","Анализы"],["ultrasound","УЗИ"],["vaccines","Прививки"],["dental","Стоматолог"],["events","События"],["monitoring","На контроле"],["history","История"]] as const;
+  const [openIdx, setOpenIdx] = useState<number|null>(null);
   const [toothData, setToothData, toothDataReady, toothDataError, toothDataConflict] = usePersistentState<Record<number,{status:ToothStatus;note:string}>>("adultToothData", {});
+  const [roadmapDone, setRoadmapDone, roadmapReady, roadmapError, roadmapConflict] = usePersistentState<Record<string, boolean>>("preventiveChecklist", {});
 
-  if (!toothDataReady) return <div className="p-8 text-sm text-muted-foreground">Загрузка стоматологических записей…</div>;
-  if (toothDataError) return <div role="alert" className="p-8 text-sm text-red-600">{toothDataError}</div>;
+  if (!toothDataReady || !roadmapReady) return <div className="p-8 text-sm text-muted-foreground">Загрузка медицинских записей…</div>;
+  if (toothDataError || roadmapError) return <div role="alert" className="p-8 text-sm text-red-600">{toothDataError ?? roadmapError}</div>;
 
   return (
     <div className="mx-auto w-full max-w-xl p-4 sm:p-8">
@@ -421,12 +511,16 @@ export function HealthSection({
         <div className="mb-8 rounded-xl border border-primary/15 bg-primary/5 p-4 text-xs leading-relaxed text-muted-foreground">
           Справочные ориентиры по возрастным этапам. Это не персональный медицинский план: актуальные обследования и сроки лучше согласовать с лечащим врачом.
         </div>
+        <div className="mb-3 space-y-2">
+          {roadmapConflict && <p role="status" className="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Чек-лист изменён в другой вкладке. Загружена последняя сохранённая версия.</p>}
+          <p className="text-[11px] text-muted-foreground">Отмечайте выполненные пункты галочкой. Статусы сохраняются автоматически и синхронизируются вместе с медицинскими данными аккаунта.</p>
+        </div>
         <div className="relative pl-4">
           <div className="absolute left-4 top-4 bottom-4 w-px bg-border"/>
           <div className="space-y-3">
             {HEALTH_ROADMAP.map((cp, idx) => {
               const isOpen=openIdx===idx;
-              const doneCount=cp.checks.filter(c=>c.done).length;
+              const doneCount=cp.checks.filter(check=>roadmapDone[check.id] === true).length;
               const allDone=doneCount===cp.checks.length;
               return (
                 <div key={cp.age} className="relative pl-8">
@@ -445,16 +539,22 @@ export function HealthSection({
                   </button>
                   {isOpen && (
                     <motion.div initial={{ opacity:0, y:-6 }} animate={{ opacity:1, y:0 }} className="mt-2 space-y-2">
-                      {cp.checks.map((check, i) => (
-                        <div key={i} className="flex items-start gap-3 bg-muted/50 rounded-lg p-3 border border-border/50">
-                          <CheckCircle size={14} className={`mt-0.5 shrink-0 ${check.done?"text-emerald-500":"text-border"}`}/>
-                          <div>
-                            <p className={`text-xs ${check.done?"line-through text-muted-foreground":"text-foreground font-medium"}`}>{check.name}</p>
-                            <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">{check.reason}</p>
-                            {check.source && <a href={check.source} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[10px] font-medium text-primary underline underline-offset-2">Рекомендации USPSTF · источник</a>}
+                      {cp.checks.map(check => {
+                        const isDone = roadmapDone[check.id] === true;
+                        return (
+                          <div key={check.id} className="bg-muted/50 rounded-lg p-3 border border-border/50">
+                            <label className="flex items-start gap-3 cursor-pointer">
+                              <input type="checkbox" checked={isDone} onChange={event => setRoadmapDone(previous => ({ ...previous, [check.id]: event.target.checked }))} aria-label={`${check.name}: выполнено`} className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"/>
+                              <span className="min-w-0">
+                                <span className={`block text-xs ${isDone?"line-through text-muted-foreground":"text-foreground font-medium"}`}>{check.name}</span>
+                                <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">{check.reason}</span>
+                                <span className={`mt-1 block text-[10px] font-medium ${isDone?"text-emerald-700":"text-muted-foreground"}`}>{isDone ? "Выполнено" : "Не выполнено"}</span>
+                              </span>
+                            </label>
+                            {check.source && <a href={check.source} target="_blank" rel="noreferrer" className="ml-7 mt-1 inline-block text-[10px] font-medium text-primary underline underline-offset-2">Открыть рекомендации и источник</a>}
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </motion.div>
                   )}
                 </div>
@@ -463,7 +563,16 @@ export function HealthSection({
           </div>
         </div>
       </div>
+      <div id={`${tabsId}-panel-gynecology`} role="tabpanel" aria-labelledby={`${tabsId}-tab-gynecology`} hidden={tab !== "gynecology"}>
+        <div className="mb-4 rounded-xl border border-pink-200 bg-pink-50/60 p-4 text-xs leading-relaxed text-muted-foreground">Осмотр акушера-гинеколога предусмотрен в российском порядке профилактического осмотра ежегодно с 18 лет. Цитология добавлена в личный план с 20 лет по вашему запросу; в официальных программах возраст начала может отличаться. УЗИ и гормональные панели не являются обязательными ежегодными анализами для всех. <a href="https://www.kormed.ru/npa-garant/415374367/" target="_blank" rel="noreferrer" className="underline text-primary">Порядок диспансеризации РФ · 2026</a></div>
+        <LabTestsTab stages={getLabStages(["gynecology"])} defaultGender="f" storageKey="gynecologyLabUploads"/>
+      </div>
+      <div id={`${tabsId}-panel-urology`} role="tabpanel" aria-labelledby={`${tabsId}-tab-urology`} hidden={tab !== "urology"}>
+        <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-xs leading-relaxed text-muted-foreground">Консультация уролога нужна при симптомах, проблемах мочеполовой системы, вопросах фертильности или индивидуальных факторах риска; обязательный ежегодный осмотр каждого бессимптомного мужчины не подразумевается. ПСА вынесен отдельно с возрастными точками 45, 50, 55, 60 и 64 года по российскому порядку 2026 года. <a href="https://www.kormed.ru/npa-garant/415374367/" target="_blank" rel="noreferrer" className="underline text-primary">Порядок диспансеризации РФ · 2026</a></div>
+        <LabTestsTab stages={getLabStages(["urology"])} defaultGender="m" storageKey="urologyLabUploads"/>
+      </div>
       <div id={`${tabsId}-panel-tests`} role="tabpanel" aria-labelledby={`${tabsId}-tab-tests`} hidden={tab !== "tests"}><LabTestsTab/></div>
+      <div id={`${tabsId}-panel-ultrasound`} role="tabpanel" aria-labelledby={`${tabsId}-tab-ultrasound`} hidden={tab !== "ultrasound"}><UltrasoundTab/></div>
       <div id={`${tabsId}-panel-vaccines`} role="tabpanel" aria-labelledby={`${tabsId}-tab-vaccines`} hidden={tab !== "vaccines"}><VaccinesTab statuses={vaccineStatuses} setStatuses={setVaccineStatuses}/></div>
       <div id={`${tabsId}-panel-dental`} role="tabpanel" aria-labelledby={`${tabsId}-tab-dental`} hidden={tab !== "dental"}>{toothDataConflict && <p role="status" className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Стоматологические записи изменены в другой вкладке. Загружена последняя сохранённая версия.</p>}<DentalTab data={toothData} onChange={setToothData}/></div>
       <div id={`${tabsId}-panel-events`} role="tabpanel" aria-labelledby={`${tabsId}-tab-events`} hidden={tab !== "events"}><HealthEventsTab/></div>

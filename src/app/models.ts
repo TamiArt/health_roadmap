@@ -16,6 +16,18 @@ export interface LifeEvent {
   milestone?: boolean;
 }
 export interface UploadedResult { id: string; name: string; date: string; blob: Blob; isPdf: boolean; }
+export interface UltrasoundAttachment { id: string; name: string; mimeType: string; blob: Blob; }
+export interface UltrasoundRecord {
+  id: string;
+  /** The named ultrasound examination type; user-defined types are supported. */
+  type: string;
+  /** Local YYYY-MM-DD date of the examination. */
+  date: string;
+  doctorSurname: string;
+  result: string;
+  /** Up to three images or PDF files for this examination. */
+  attachments: UltrasoundAttachment[];
+}
 export interface LabMeasurement {
   id: string;
   /** Local YYYY-MM-DD date when the sample was collected or test performed. */
@@ -31,7 +43,7 @@ export interface VaccineRecord {
 export interface Child { id: string; name: string; birthYear: number; emoji: string; }
 export interface FamilyMember { id: string; name: string; relation: string; age: number; emoji: string; }
 export interface FamilyEvent { id: string; date: string; title: string; emoji: string; }
-export interface HealthRoadmapCheck { name: string; done: boolean; reason: string; source?: string; }
+export interface HealthRoadmapCheck { id: string; name: string; reason: string; source?: string; }
 export interface HealthRoadmapStage {
   age: number; label: string; done: boolean; current: boolean; checks: HealthRoadmapCheck[];
 }

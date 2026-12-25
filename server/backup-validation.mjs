@@ -1,10 +1,12 @@
 const ALLOWED_KEYS = new Set([
   "lifeEvents", "familyMembers", "children", "familyEvents", "vaccineStatuses", "vaccineRecords",
-  "adultToothData", "labUploads", "labMeasurements", "healthEvents",
-  "healthMonitoring", "labResultEntries", "syncTombstones", "notificationSettings", "calendarEvents",
+  "adultToothData", "labUploads", "labMeasurements", "labCustomTests",
+  "gynecologyLabUploads", "gynecologyLabMeasurements", "gynecologyLabCustomTests",
+  "urologyLabUploads", "urologyLabMeasurements", "urologyLabCustomTests", "ultrasoundRecords",
+  "healthEvents", "healthMonitoring", "labResultEntries", "syncTombstones", "notificationSettings", "calendarEvents",
 ]);
-const CHILD_KEY = /^childHealth:([a-zA-Z0-9_-]+):(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/;
-const ARRAY_KEYS = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents"]);
+const CHILD_KEY = /^childHealth:([a-zA-Z0-9_-]+):(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|ultrasoundRecords|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/;
+const ARRAY_KEYS = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents", "labCustomTests", "gynecologyLabCustomTests", "urologyLabCustomTests", "ultrasoundRecords"]);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isRecord(value) {
@@ -44,6 +46,25 @@ function validateRecord(key, value) {
   const baseKey = key.startsWith("childHealth:") ? key.slice(key.lastIndexOf(":") + 1) : key;
   if (ARRAY_KEYS.has(baseKey)) {
     if (!Array.isArray(value) || !uniqueIds(value)) return false;
+    if (baseKey === "labCustomTests" || baseKey === "gynecologyLabCustomTests" || baseKey === "urologyLabCustomTests") {
+      return value.every(test => isRecord(test) && typeof test.id === "string" && test.id.trim().length > 0 &&
+        typeof test.name === "string" && test.name.trim().length > 0 && test.name.length <= 100 &&
+        typeof test.what === "string" && test.what.length <= 300 &&
+        typeof test.frequency === "string" && test.frequency.length <= 100 &&
+        ["all", "f", "m"].includes(test.gender));
+    }
+    if (baseKey === "ultrasoundRecords") {
+      return value.every(record => isRecord(record) && typeof record.id === "string" &&
+        typeof record.type === "string" && record.type.trim().length > 0 && record.type.length <= 120 &&
+        validDate(record.date) && typeof record.doctorSurname === "string" &&
+        record.doctorSurname.trim().length > 0 && record.doctorSurname.length <= 100 &&
+        typeof record.result === "string" && record.result.trim().length > 0 && record.result.length <= 5000 &&
+        Array.isArray(record.attachments) && record.attachments.length <= 3 && uniqueIds(record.attachments) &&
+        record.attachments.every(file => isRecord(file) && typeof file.name === "string" &&
+          typeof file.mimeType === "string" && ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.mimeType) &&
+          typeof file.name === "string" && file.name.length <= 255 &&
+          isEncodedBlob(file.blob) && file.blob.mimeType === file.mimeType));
+    }
     if (baseKey === "healthEvents" && value.some(item => !validDate(item.date))) return false;
     if (baseKey === "vaccineRecords") {
       return value.every(record => {
@@ -80,7 +101,7 @@ function validateRecord(key, value) {
     if (baseKey === "healthMonitoring") return value.every(item => {
       const reminder = item.reminder;
       const readings = item.measurements ?? [];
-      (item.nextDueDate === undefined || item.nextDueDate === "" || validDate(item.nextDueDate)) &&
+      return (item.nextDueDate === undefined || item.nextDueDate === "" || validDate(item.nextDueDate)) &&
         (item.lastCheckedDate === undefined || item.lastCheckedDate === "" || validDate(item.lastCheckedDate)) &&
         (reminder === undefined || (isRecord(reminder) && typeof reminder.enabled === "boolean" &&
           Number.isInteger(reminder.leadDays) && reminder.leadDays >= 0 && reminder.leadDays <= 365 &&
