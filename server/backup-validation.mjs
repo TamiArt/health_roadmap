@@ -2,11 +2,11 @@ const ALLOWED_KEYS = new Set([
   "lifeEvents", "familyMembers", "children", "familyEvents", "vaccineStatuses", "vaccineRecords",
   "adultToothData", "labUploads", "labMeasurements", "labCustomTests",
   "gynecologyLabUploads", "gynecologyLabMeasurements", "gynecologyLabCustomTests",
-  "urologyLabUploads", "urologyLabMeasurements", "urologyLabCustomTests",
+  "urologyLabUploads", "urologyLabMeasurements", "urologyLabCustomTests", "ultrasoundRecords",
   "healthEvents", "healthMonitoring", "labResultEntries", "syncTombstones", "notificationSettings", "calendarEvents",
 ]);
-const CHILD_KEY = /^childHealth:([a-zA-Z0-9_-]+):(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/;
-const ARRAY_KEYS = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents", "labCustomTests", "gynecologyLabCustomTests", "urologyLabCustomTests"]);
+const CHILD_KEY = /^childHealth:([a-zA-Z0-9_-]+):(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|ultrasoundRecords|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/;
+const ARRAY_KEYS = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents", "labCustomTests", "gynecologyLabCustomTests", "urologyLabCustomTests", "ultrasoundRecords"]);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isRecord(value) {
@@ -52,6 +52,17 @@ function validateRecord(key, value) {
         typeof test.what === "string" && test.what.length <= 300 &&
         typeof test.frequency === "string" && test.frequency.length <= 100 &&
         ["all", "f", "m"].includes(test.gender));
+    }
+    if (baseKey === "ultrasoundRecords") {
+      return value.every(record => isRecord(record) && typeof record.id === "string" &&
+        typeof record.type === "string" && record.type.trim().length > 0 && record.type.length <= 120 &&
+        validDate(record.date) && typeof record.doctorSurname === "string" &&
+        record.doctorSurname.trim().length > 0 && record.doctorSurname.length <= 100 &&
+        typeof record.result === "string" && record.result.trim().length > 0 && record.result.length <= 5000 &&
+        Array.isArray(record.attachments) && record.attachments.length <= 3 && uniqueIds(record.attachments) &&
+        record.attachments.every(file => isRecord(file) && typeof file.name === "string" &&
+          typeof file.mimeType === "string" && ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.mimeType) &&
+          isEncodedBlob(file.blob) && file.blob.mimeType === file.mimeType));
     }
     if (baseKey === "healthEvents" && value.some(item => !validDate(item.date))) return false;
     if (baseKey === "vaccineRecords") {
