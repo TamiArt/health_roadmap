@@ -62,6 +62,40 @@ test("renders the content of every health sub-section", async ({ page }) => {
   await expect(page.getByText("Справочные ориентиры по возрастным этапам.")).toBeVisible();
 });
 
+test("gynecology and urology measurements persist in their own storage namespaces", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Здоровье", exact: true }).click();
+
+  await page.getByRole("tab", { name: "Гинеколог", exact: true }).click();
+  await page.getByRole("button", { name: "Гинеколог: анализы и скрининг" }).click();
+  const gynTest = page.getByTestId("lab-test-gyn-cytology-20");
+  await gynTest.getByRole("button", { name: "+ Значение", exact: true }).click();
+  await page.getByLabel("Дата анализа").fill(await page.evaluate(() => new Date().toISOString().slice(0, 10)));
+  await page.getByLabel("Значение результата").fill("NILM E2E");
+  await page.getByRole("button", { name: "Сохранить результат" }).click();
+  await expect(gynTest).toContainText("NILM E2E");
+
+  await page.getByRole("tab", { name: "Уролог", exact: true }).click();
+  await page.getByRole("button", { name: "Уролог: анализы и скрининг" }).click();
+  const uroTest = page.getByTestId("lab-test-uro-psa-45");
+  await uroTest.getByRole("button", { name: "+ Значение", exact: true }).click();
+  await page.getByLabel("Дата анализа").fill(await page.evaluate(() => new Date().toISOString().slice(0, 10)));
+  await page.getByLabel("Значение результата").fill("1.1");
+  await page.getByLabel("Единицы измерения").fill("нг/мл");
+  await page.getByRole("button", { name: "Сохранить результат" }).click();
+  await expect(uroTest).toContainText("1.1 нг/мл");
+
+  await page.reload();
+  await page.getByRole("button", { name: "Здоровье", exact: true }).click();
+  await page.getByRole("tab", { name: "Гинеколог", exact: true }).click();
+  await page.getByRole("button", { name: "Гинеколог: анализы и скрининг" }).click();
+  await expect(page.getByTestId("lab-test-gyn-cytology-20")).toContainText("NILM E2E");
+
+  await page.getByRole("tab", { name: "Уролог", exact: true }).click();
+  await page.getByRole("button", { name: "Уролог: анализы и скрининг" }).click();
+  await expect(page.getByTestId("lab-test-uro-psa-45")).toContainText("1.1 нг/мл");
+});
+
 test("users can add a custom lab test and keep it with results after reload", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
