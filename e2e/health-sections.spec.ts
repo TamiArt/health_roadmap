@@ -19,6 +19,9 @@ test("renders the content of every health sub-section", async ({ page }) => {
   await expect(page.getByText("Верхняя челюсть (FDI)")).toBeVisible();
   await expect(page.getByText("Нижняя челюсть (FDI)")).toBeVisible();
 
+  await page.getByRole("tab", { name: "УЗИ", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Архив УЗИ" })).toBeVisible();
+
   await page.getByRole("tab", { name: "Прививки", exact: true }).click();
   await expect(page.getByRole("button", { name: /Изменить статус вакцины/ }).first()).toBeVisible();
 
