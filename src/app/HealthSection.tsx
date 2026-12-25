@@ -484,7 +484,7 @@ export function HealthSection({
   setVaccineStatuses: (v: Record<string, VaccineStatus>) => void;
   onNavigate?: (section: Section) => void;
   children?: Child[];
-  initialTab?: "roadmap" | "history" | "tests" | "monitoring";
+  initialTab?: "roadmap" | "history" | "tests" | "monitoring" | "ultrasound";
 }) {
   const [tab, setTab] = useState<"roadmap"|"gynecology"|"urology"|"tests"|"ultrasound"|"vaccines"|"dental"|"events"|"monitoring"|"history">(initialTab);
   useEffect(() => setTab(initialTab), [initialTab]);
