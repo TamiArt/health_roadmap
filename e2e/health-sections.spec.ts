@@ -113,6 +113,38 @@ test("ultrasound records keep the report metadata and up to three files after re
   await expect(record).toHaveCount(0);
 });
 
+test("child ultrasound archive is isolated to the selected child profile", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Семья" }).click();
+  await page.getByRole("button", { name: "Изменить" }).click();
+  await page.getByRole("button", { name: "Добавить ребёнка" }).click();
+  await page.getByLabel("Имя ребёнка").fill("Профиль УЗИ");
+  await page.getByLabel("Год рождения ребёнка").fill("2020");
+  await page.getByRole("button", { name: "Добавить", exact: true }).click();
+  await page.getByRole("button", { name: "Готово" }).click();
+  await page.getByRole("button", { name: "Открыть профиль ребёнка Профиль УЗИ, 6 лет" }).click();
+
+  await page.getByRole("tab", { name: "УЗИ", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Архив УЗИ" })).toBeVisible();
+  await page.getByRole("button", { name: "Добавить УЗИ" }).click();
+  await page.getByLabel("Вид УЗИ").selectOption("УЗИ почек и мочевыводящих путей");
+  await page.getByLabel("Дата УЗИ").fill("2026-12-24");
+  await page.getByLabel("Фамилия врача УЗИ").fill("Петров");
+  await page.getByLabel("Описание результата УЗИ").fill("Детское исследование, запись профиля.");
+  await page.getByRole("button", { name: "Сохранить УЗИ" }).click();
+  await expect(page.locator('[data-testid^="ultrasound-record-"]')).toContainText("Детское исследование");
+
+  await page.getByRole("button", { name: "Вернуться к семье" }).click();
+  await page.getByRole("button", { name: "Здоровье", exact: true }).click();
+  await page.getByRole("tab", { name: "УЗИ", exact: true }).click();
+  await expect(page.getByText("Исследований пока нет")).toBeVisible();
+
+  await page.getByRole("button", { name: "Семья" }).click();
+  await page.getByRole("button", { name: "Открыть профиль ребёнка Профиль УЗИ, 6 лет" }).click();
+  await page.getByRole("tab", { name: "УЗИ", exact: true }).click();
+  await expect(page.locator('[data-testid^="ultrasound-record-"]')).toContainText("Петров");
+});
+
 test("users can add a custom lab test and keep it with results after reload", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
