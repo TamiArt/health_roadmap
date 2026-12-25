@@ -250,7 +250,8 @@ export function UltrasoundTab({ storageKey = "ultrasoundRecords" }: { storageKey
                 const url = objectUrls.get(file.id);
                 const isPdf = file.mimeType === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
                 return <a key={file.id} href={url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-2 rounded-lg border border-border p-2 text-xs hover:border-primary/40" aria-label={`Открыть вложение ${file.name}`}>
-                  {isPdf ? <FileText size={20} className="shrink-0 text-primary"/> : <ImageIcon size={20} className="shrink-0 text-primary"/>}
+                  {isPdf ? <FileText size={20} className="shrink-0 text-primary"/> :
+                    <img src={url} alt={`Предпросмотр: ${file.name}`} className="h-12 w-16 shrink-0 rounded object-cover"/>}
                   <span className="min-w-0 truncate">{file.name}</span>
                 </a>;
               })}
