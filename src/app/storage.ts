@@ -59,8 +59,11 @@ const ALLOWED_KEYS = new Set([
   "preventiveChecklist",
   "gynecologyLabUploads",
   "gynecologyLabMeasurements",
+  "gynecologyLabCustomTests",
   "urologyLabUploads",
   "urologyLabMeasurements",
+  "urologyLabCustomTests",
+  "labCustomTests",
   "healthEvents",
   "healthMonitoring",
   "labResultEntries",
@@ -70,7 +73,7 @@ const ALLOWED_KEYS = new Set([
 ]);
 
 export function isAllowedRecordKey(key: string): boolean {
-  return ALLOWED_KEYS.has(key) || /^childHealth:[a-zA-Z0-9_-]+:(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/.test(key);
+  return ALLOWED_KEYS.has(key) || /^childHealth:[a-zA-Z0-9_-]+:(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/.test(key);
 }
 
 let databasePromise: Promise<IDBDatabase> | undefined;
@@ -463,10 +466,18 @@ function validateRecordValue(key: string, value: unknown): void {
   }
 
   const arrayKeys = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents"]);
-  const arrayKey = arrayKeys.has(key) || [...arrayKeys].some(name => key.endsWith(`:${name}`));
+  const isCustomLabTestsKey = key === "labCustomTests" || key.endsWith("LabCustomTests") || key.endsWith(":labCustomTests");
+  const arrayKey = arrayKeys.has(key) || [...arrayKeys].some(name => key.endsWith(`:${name}`)) || isCustomLabTestsKey;
   if (arrayKey) {
     if (!Array.isArray(value) || !hasUniqueIds(value)) {
       throw new Error(`В списке ${key} обнаружены некорректные или повторяющиеся идентификаторы.`);
+    }
+    if (isCustomLabTestsKey && value.some(item => !isPlainRecord(item) ||
+        typeof item.name !== "string" || !item.name.trim() || item.name.length > 100 ||
+        typeof item.what !== "string" || item.what.length > 300 ||
+        typeof item.frequency !== "string" || item.frequency.length > 100 ||
+        !["all", "f", "m"].includes(String(item.gender)))) {
+      throw new Error(`Список пользовательских анализов повреждён: ${key}.`);
     }
     if (key === "calendarEvents" || key.endsWith(":calendarEvents")) {
       const types = new Set(["appointment", "examination", "lab", "vaccination", "medication", "treatment", "other"]);
