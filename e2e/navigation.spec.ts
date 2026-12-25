@@ -369,6 +369,7 @@ test("supports arrow-key navigation across adult health tabs", async ({ page }) 
   const gynecology = tabs.getByRole("tab", { name: "Гинеколог" });
   const urology = tabs.getByRole("tab", { name: "Уролог" });
   const labs = tabs.getByRole("tab", { name: "Анализы" });
+  const ultrasound = tabs.getByRole("tab", { name: "УЗИ" });
 
   await expect(prevention).toHaveAttribute("tabindex", "0");
   await expect(labs).toHaveAttribute("tabindex", "-1");
@@ -382,6 +383,11 @@ test("supports arrow-key navigation across adult health tabs", async ({ page }) 
   await page.keyboard.press("ArrowRight");
   await expect(labs).toBeFocused();
   await expect(labs).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowRight");
+  await expect(ultrasound).toBeFocused();
+  await expect(ultrasound).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowLeft");
+  await expect(labs).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(urology).toBeFocused();
   await page.keyboard.press("Home");
