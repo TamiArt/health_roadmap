@@ -64,6 +64,7 @@ const ALLOWED_KEYS = new Set([
   "urologyLabMeasurements",
   "urologyLabCustomTests",
   "labCustomTests",
+  "ultrasoundRecords",
   "healthEvents",
   "healthMonitoring",
   "labResultEntries",
@@ -73,7 +74,7 @@ const ALLOWED_KEYS = new Set([
 ]);
 
 export function isAllowedRecordKey(key: string): boolean {
-  return ALLOWED_KEYS.has(key) || /^childHealth:[a-zA-Z0-9_-]+:(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/.test(key);
+  return ALLOWED_KEYS.has(key) || /^childHealth:[a-zA-Z0-9_-]+:(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|ultrasoundRecords|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/.test(key);
 }
 
 let databasePromise: Promise<IDBDatabase> | undefined;
@@ -465,7 +466,7 @@ function validateRecordValue(key: string, value: unknown): void {
     return;
   }
 
-  const arrayKeys = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents"]);
+  const arrayKeys = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents", "ultrasoundRecords"]);
   const isCustomLabTestsKey = key === "labCustomTests" || key.endsWith("LabCustomTests") || key.endsWith(":labCustomTests");
   const arrayKey = arrayKeys.has(key) || [...arrayKeys].some(name => key.endsWith(`:${name}`)) || isCustomLabTestsKey;
   if (arrayKey) {
@@ -478,6 +479,20 @@ function validateRecordValue(key: string, value: unknown): void {
         typeof item.frequency !== "string" || item.frequency.length > 100 ||
         !["all", "f", "m"].includes(String(item.gender)))) {
       throw new Error(`Список пользовательских анализов повреждён: ${key}.`);
+    }
+    if (key === "ultrasoundRecords" || key.endsWith(":ultrasoundRecords")) {
+      const invalid = value.some(item => {
+        if (!isPlainRecord(item) || typeof item.type !== "string" || !item.type.trim() || item.type.length > 120 ||
+            typeof item.date !== "string" || !isValidBackupDate(item.date) ||
+            typeof item.doctorSurname !== "string" || !item.doctorSurname.trim() || item.doctorSurname.length > 100 ||
+            typeof item.result !== "string" || !item.result.trim() || item.result.length > 5000 ||
+            !Array.isArray(item.attachments) || item.attachments.length > 3 || !hasUniqueIds(item.attachments)) return true;
+        return item.attachments.some(file => !isPlainRecord(file) || typeof file.name !== "string" ||
+          typeof file.mimeType !== "string" || !isPlainRecord(file.blob) ||
+          !((typeof Blob !== "undefined" && file.blob instanceof Blob) ||
+            (file.blob.__lifeMapsBlob === true && typeof file.blob.base64 === "string" && typeof file.blob.mimeType === "string")));
+      });
+      if (invalid) throw new Error(`Архив УЗИ повреждён: ${key}.`);
     }
     if (key === "calendarEvents" || key.endsWith(":calendarEvents")) {
       const types = new Set(["appointment", "examination", "lab", "vaccination", "medication", "treatment", "other"]);
