@@ -75,6 +75,31 @@ describe("server backup validation", () => {
     } }), false);
   });
 
+  it("validates ultrasound reports and caps attachments at three", () => {
+    const report = {
+      id: "us-1", type: "Abdominal ultrasound", date: "2026-12-20",
+      doctorSurname: "Ivanova", result: "No acute findings.",
+      attachments: [
+        { id: "us-file-1", name: "image.jpg", mimeType: "image/jpeg", blob: { __lifeMapsBlob: true, mimeType: "image/jpeg", base64: "dGVzdA==" } },
+        { id: "us-file-2", name: "report.pdf", mimeType: "application/pdf", blob: { __lifeMapsBlob: true, mimeType: "application/pdf", base64: "dGVzdA==" } },
+      ],
+    };
+    const records = {
+      ...valid.records,
+      ultrasoundRecords: [report],
+      "childHealth:child-1:ultrasoundRecords": [{ ...report, id: "child-us-1", attachments: [] }],
+    };
+    assert.equal(validateBackupPayload({ ...valid, records }), true);
+    assert.equal(validateBackupPayload({ ...valid, records: {
+      ...records,
+      ultrasoundRecords: [{ ...report, attachments: [...report.attachments, { ...report.attachments[0], id: "3" }, { ...report.attachments[0], id: "4" }] }],
+    } }), false);
+    assert.equal(validateBackupPayload({ ...valid, records: {
+      ...records,
+      ultrasoundRecords: [{ ...report, doctorSurname: "  " }],
+    } }), false);
+  });
+
   it("accepts dated vaccination history in adult and child profiles", () => {
     const records = {
       ...valid.records,
