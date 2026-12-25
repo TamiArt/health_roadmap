@@ -16,6 +16,18 @@ export interface LifeEvent {
   milestone?: boolean;
 }
 export interface UploadedResult { id: string; name: string; date: string; blob: Blob; isPdf: boolean; }
+export interface UltrasoundAttachment { id: string; name: string; mimeType: string; blob: Blob; }
+export interface UltrasoundRecord {
+  id: string;
+  /** The named ultrasound examination type; user-defined types are supported. */
+  type: string;
+  /** Local YYYY-MM-DD date of the examination. */
+  date: string;
+  doctorSurname: string;
+  result: string;
+  /** Up to three images or PDF files for this examination. */
+  attachments: UltrasoundAttachment[];
+}
 export interface LabMeasurement {
   id: string;
   /** Local YYYY-MM-DD date when the sample was collected or test performed. */
