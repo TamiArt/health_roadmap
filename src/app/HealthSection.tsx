@@ -13,6 +13,7 @@ import { LabIndicatorTrend } from "./LabIndicatorTrend";
 import { MedicalHistoryTab } from "./MedicalHistoryTab";
 import { VaccinesTab } from "./VaccinesTab";
 import { handleTabListKeyDown } from "./tabNavigation";
+import { UltrasoundTab } from "./UltrasoundTab";
 
 // ─── Lab Tests Tab ────────────────────────────────────────────────────────────
 
@@ -485,10 +486,10 @@ export function HealthSection({
   children?: Child[];
   initialTab?: "roadmap" | "history" | "tests" | "monitoring";
 }) {
-  const [tab, setTab] = useState<"roadmap"|"gynecology"|"urology"|"tests"|"vaccines"|"dental"|"events"|"monitoring"|"history">(initialTab);
+  const [tab, setTab] = useState<"roadmap"|"gynecology"|"urology"|"tests"|"ultrasound"|"vaccines"|"dental"|"events"|"monitoring"|"history">(initialTab);
   useEffect(() => setTab(initialTab), [initialTab]);
   const tabsId = useId();
-  const tabs = [["roadmap","Профилактика"],["gynecology","Гинеколог"],["urology","Уролог"],["tests","Анализы"],["vaccines","Прививки"],["dental","Стоматолог"],["events","События"],["monitoring","На контроле"],["history","История"]] as const;
+  const tabs = [["roadmap","Профилактика"],["gynecology","Гинеколог"],["urology","Уролог"],["tests","Анализы"],["ultrasound","УЗИ"],["vaccines","Прививки"],["dental","Стоматолог"],["events","События"],["monitoring","На контроле"],["history","История"]] as const;
   const [openIdx, setOpenIdx] = useState<number|null>(null);
   const [toothData, setToothData, toothDataReady, toothDataError, toothDataConflict] = usePersistentState<Record<number,{status:ToothStatus;note:string}>>("adultToothData", {});
   const [roadmapDone, setRoadmapDone, roadmapReady, roadmapError, roadmapConflict] = usePersistentState<Record<string, boolean>>("preventiveChecklist", {});
@@ -571,6 +572,7 @@ export function HealthSection({
         <LabTestsTab stages={getLabStages(["urology"])} defaultGender="m" storageKey="urologyLabUploads"/>
       </div>
       <div id={`${tabsId}-panel-tests`} role="tabpanel" aria-labelledby={`${tabsId}-tab-tests`} hidden={tab !== "tests"}><LabTestsTab/></div>
+      <div id={`${tabsId}-panel-ultrasound`} role="tabpanel" aria-labelledby={`${tabsId}-tab-ultrasound`} hidden={tab !== "ultrasound"}><UltrasoundTab/></div>
       <div id={`${tabsId}-panel-vaccines`} role="tabpanel" aria-labelledby={`${tabsId}-tab-vaccines`} hidden={tab !== "vaccines"}><VaccinesTab statuses={vaccineStatuses} setStatuses={setVaccineStatuses}/></div>
       <div id={`${tabsId}-panel-dental`} role="tabpanel" aria-labelledby={`${tabsId}-tab-dental`} hidden={tab !== "dental"}>{toothDataConflict && <p role="status" className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Стоматологические записи изменены в другой вкладке. Загружена последняя сохранённая версия.</p>}<DentalTab data={toothData} onChange={setToothData}/></div>
       <div id={`${tabsId}-panel-events`} role="tabpanel" aria-labelledby={`${tabsId}-tab-events`} hidden={tab !== "events"}><HealthEventsTab/></div>
