@@ -69,6 +69,47 @@ test("gynecology and urology measurements persist in their own storage namespace
   await expect(page.getByTestId("lab-test-uro-psa-45")).toContainText("1.1 нг/мл");
 });
 
+test("ultrasound records keep the report metadata and up to three files after reload", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Здоровье", exact: true }).click();
+  await page.getByRole("tab", { name: "УЗИ", exact: true }).click();
+  await page.getByRole("button", { name: "Добавить УЗИ" }).click();
+
+  await page.getByLabel("Вид УЗИ").selectOption("УЗИ щитовидной железы");
+  await page.getByLabel("Дата УЗИ").fill("2026-12-24");
+  await page.getByLabel("Фамилия врача УЗИ").fill("Иванова");
+  await page.getByLabel("Описание результата УЗИ").fill("УЗ-признаки диффузных изменений. Очаговых образований не выявлено.");
+
+  await page.getByLabel("Файлы УЗИ").setInputFiles([
+    { name: "thyroid-1.jpg", mimeType: "image/jpeg", buffer: Buffer.from("image-one") },
+    { name: "thyroid-2.png", mimeType: "image/png", buffer: Buffer.from("image-two") },
+    { name: "thyroid-report.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") },
+  ]);
+  await expect(page.getByText("Фото и PDF (3/3)")).toBeVisible();
+  await page.getByRole("button", { name: "Сохранить УЗИ" }).click();
+
+  let record = page.locator('[data-testid^="ultrasound-record-"]');
+  await expect(record).toContainText("Иванова");
+  await expect(record).toContainText("УЗ-признаки диффузных изменений");
+  await expect(record.getByRole("link", { name: "Открыть вложение thyroid-1.jpg" })).toBeVisible();
+  await expect(record.getByRole("link", { name: "Открыть вложение thyroid-2.png" })).toBeVisible();
+  await expect(record.getByRole("link", { name: "Открыть вложение thyroid-report.pdf" })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Здоровье", exact: true }).click();
+  await page.getByRole("tab", { name: "УЗИ", exact: true }).click();
+  record = page.locator('[data-testid^="ultrasound-record-"]');
+  await expect(record).toContainText("Иванова");
+  await expect(record.getByRole("link")).toHaveCount(3);
+
+  await record.getByRole("button", { name: "Изменить УЗИ УЗИ щитовидной железы от 2026-12-24" }).click();
+  await expect(page.getByRole("button", { name: "Добавить файл" })).toBeDisabled();
+  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  page.once("dialog", dialog => dialog.accept());
+  await record.getByRole("button", { name: "Удалить УЗИ УЗИ щитовидной железы от 2026-12-24" }).click();
+  await expect(record).toHaveCount(0);
+});
+
 test("users can add a custom lab test and keep it with results after reload", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
@@ -80,7 +121,7 @@ test("users can add a custom lab test and keep it with results after reload", as
   await page.getByLabel("Периодичность собственного анализа").fill("По индивидуальному графику");
   await page.getByRole("button", { name: "Сохранить анализ в список" }).click();
 
-  await page.getByRole("button", { name: "Мои анализы" }).click();
+  // The custom stage is opened automatically after saving the new item.
   const customTest = page.locator('[data-testid^="lab-test-custom-"]');
   await expect(customTest).toContainText("Мой дополнительный анализ E2E");
   await expect(customTest).toContainText("По индивидуальному графику");
