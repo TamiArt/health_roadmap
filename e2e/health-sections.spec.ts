@@ -1,4 +1,38 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function waitForCustomLabDataToPersist(page: Page) {
+  await expect.poll(async () => page.evaluate(async () => {
+    const scope = localStorage.getItem("life-maps:active-storage-scope") || "guest";
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("life-maps", 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const readRecord = (key: string) => new Promise<{ value?: unknown } | undefined>((resolve, reject) => {
+        const request = database.transaction("app-records", "readonly")
+          .objectStore("app-records").get(`${scope}::${key}`);
+        request.onsuccess = () => resolve(request.result as { value?: unknown } | undefined);
+        request.onerror = () => reject(request.error);
+      });
+      const [testsRecord, measurementsRecord] = await Promise.all([
+        readRecord("labCustomTests"),
+        readRecord("labMeasurements"),
+      ]);
+      const tests = testsRecord?.value;
+      if (!Array.isArray(tests)) return false;
+      const customTest = tests.find((item: { id?: string; name?: string }) =>
+        item.name === "Мой дополнительный анализ E2E");
+      if (!customTest?.id) return false;
+      const measurements = measurementsRecord?.value as Record<string, unknown> | undefined;
+      const values = measurements?.[customTest.id];
+      return Array.isArray(values) && values.some((item: { value?: string; unit?: string }) =>
+        item.value === "готово" && item.unit === "качественный");
+    } finally {
+      database.close();
+    }
+  }), { timeout: 10_000, message: "Custom lab test and its result should be committed to IndexedDB before reload" }).toBe(true);
+}
 
 test("renders the content of every health sub-section", async ({ page }) => {
   await page.goto("/");
@@ -166,6 +200,9 @@ test("users can add a custom lab test and keep it with results after reload", as
   await page.getByLabel("Единицы измерения").fill("качественный");
   await page.getByRole("button", { name: "Сохранить результат" }).click();
   await expect(customTest).toContainText("готово качественный");
+  // React updates optimistically; wait for both IndexedDB transactions to commit
+  // before reloading so this test verifies restoration, not write scheduling.
+  await waitForCustomLabDataToPersist(page);
 
   await page.reload();
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
