@@ -62,6 +62,7 @@ function validateRecord(key, value) {
         Array.isArray(record.attachments) && record.attachments.length <= 3 && uniqueIds(record.attachments) &&
         record.attachments.every(file => isRecord(file) && typeof file.name === "string" &&
           typeof file.mimeType === "string" && ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.mimeType) &&
+          typeof file.name === "string" && file.name.length <= 255 &&
           isEncodedBlob(file.blob) && file.blob.mimeType === file.mimeType));
     }
     if (baseKey === "healthEvents" && value.some(item => !validDate(item.date))) return false;
