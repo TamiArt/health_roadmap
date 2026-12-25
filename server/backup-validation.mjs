@@ -1,10 +1,12 @@
 const ALLOWED_KEYS = new Set([
   "lifeEvents", "familyMembers", "children", "familyEvents", "vaccineStatuses", "vaccineRecords",
-  "adultToothData", "labUploads", "labMeasurements", "healthEvents",
-  "healthMonitoring", "labResultEntries", "syncTombstones", "notificationSettings", "calendarEvents",
+  "adultToothData", "labUploads", "labMeasurements", "labCustomTests",
+  "gynecologyLabUploads", "gynecologyLabMeasurements", "gynecologyLabCustomTests",
+  "urologyLabUploads", "urologyLabMeasurements", "urologyLabCustomTests",
+  "healthEvents", "healthMonitoring", "labResultEntries", "syncTombstones", "notificationSettings", "calendarEvents",
 ]);
-const CHILD_KEY = /^childHealth:([a-zA-Z0-9_-]+):(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/;
-const ARRAY_KEYS = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents"]);
+const CHILD_KEY = /^childHealth:([a-zA-Z0-9_-]+):(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/;
+const ARRAY_KEYS = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents", "labCustomTests", "gynecologyLabCustomTests", "urologyLabCustomTests"]);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isRecord(value) {
@@ -44,6 +46,13 @@ function validateRecord(key, value) {
   const baseKey = key.startsWith("childHealth:") ? key.slice(key.lastIndexOf(":") + 1) : key;
   if (ARRAY_KEYS.has(baseKey)) {
     if (!Array.isArray(value) || !uniqueIds(value)) return false;
+    if (baseKey === "labCustomTests" || baseKey === "gynecologyLabCustomTests" || baseKey === "urologyLabCustomTests") {
+      return value.every(test => isRecord(test) && typeof test.id === "string" && test.id.trim().length > 0 &&
+        typeof test.name === "string" && test.name.trim().length > 0 && test.name.length <= 100 &&
+        typeof test.what === "string" && test.what.length <= 300 &&
+        typeof test.frequency === "string" && test.frequency.length <= 100 &&
+        ["all", "f", "m"].includes(test.gender));
+    }
     if (baseKey === "healthEvents" && value.some(item => !validDate(item.date))) return false;
     if (baseKey === "vaccineRecords") {
       return value.every(record => {
