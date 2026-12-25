@@ -103,8 +103,13 @@ describe("local backup schema", () => {
     expect(isAllowedRecordKey("preventiveChecklist")).toBe(true);
     expect(isAllowedRecordKey("gynecologyLabUploads")).toBe(true);
     expect(isAllowedRecordKey("gynecologyLabMeasurements")).toBe(true);
+    expect(isAllowedRecordKey("gynecologyLabCustomTests")).toBe(true);
     expect(isAllowedRecordKey("urologyLabUploads")).toBe(true);
     expect(isAllowedRecordKey("urologyLabMeasurements")).toBe(true);
+    expect(isAllowedRecordKey("urologyLabCustomTests")).toBe(true);
+    expect(isAllowedRecordKey("labCustomTests")).toBe(true);
+    expect(isAllowedRecordKey("childHealth:child-1:labCustomTests")).toBe(true);
+    expect(isAllowedRecordKey("childHealth:child-1:gynecologyLabCustomTests")).toBe(true);
     expect(isAllowedRecordKey("childHealth:child-1:privateNotes")).toBe(false);
     expect(isAllowedRecordKey("credentials")).toBe(false);
   });
@@ -115,7 +120,9 @@ describe("local backup schema", () => {
       gynecologyLabMeasurements: { "gyn-cytology-20": [{ id: "gyn-result", date: "2026-10-01", value: "NILM", unit: "" }] },
       urologyLabMeasurements: { "uro-psa-45": [{ id: "psa-result", date: "2026-10-02", value: "1.2", unit: "нг/мл" }] },
       gynecologyLabUploads: { "gyn-cytology-20": [{ id: "gyn-file", name: "cytology.pdf", date: "01.10.2026", isPdf: true, blob: { __lifeMapsBlob: true, mimeType: "application/pdf", base64: "dGVzdA==" } }] },
+      gynecologyLabCustomTests: [{ id: "custom-gyn-1", name: "Дополнительный анализ", what: "По назначению врача", frequency: "По показаниям", gender: "f" }],
       urologyLabUploads: {},
+      "childHealth:child-1:labCustomTests": [{ id: "custom-child-1", name: "Детский анализ", what: "", frequency: "По назначению врача", gender: "all" }],
     };
     const payload: BackupPayload = {
       format: BACKUP_FORMAT,
