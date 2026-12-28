@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, extname } from "node:path";
 
-const roots = ["src", "e2e", "scripts"];
+const roots = ["src", "e2e", "scripts", "server"];
 const allowedExtensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".css"]);
 const maxLines = 1500;
 const violations = [];

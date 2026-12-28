@@ -1,0 +1,86 @@
+import { hashSessionToken } from "../security.mjs";
+import { McpStore } from "./store.mjs";
+import { createOAuth, MCP_PATH } from "./oauth.mjs";
+import { body, json } from "./http.mjs";
+import { availableTools, callHealthTool, HealthToolError } from "./records.mjs";
+
+const versions = ["2025-11-25", "2025-06-18", "2025-03-26"];
+const metadataPaths = ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource" + MCP_PATH, "/.well-known/oauth-authorization-server"];
+const result = (id, value) => ({ jsonrpc: "2.0", id, result: value });
+const error = (id, code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
+
+export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLimited }) {
+  let origin;
+  if (publicOrigin) {
+    const url = new URL(publicOrigin);
+    if (url.origin !== publicOrigin || url.username || url.password ||
+        (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))) {
+      throw new Error("MCP_PUBLIC_ORIGIN must be an HTTPS origin (HTTP loopback only for local development).");
+    }
+    origin = url.origin;
+  }
+  const store = origin ? new McpStore(database.database) : null;
+  const oauth = store ? createOAuth({ database, store, origin, rateLimited }) : null;
+  async function publicRoute(req, res, url) {
+    if (url.pathname !== MCP_PATH && !url.pathname.startsWith(MCP_PATH + "/oauth/") && !metadataPaths.includes(url.pathname)) return false;
+    if (!oauth) { json(res, 404, { error: "MCP is not configured" }); return true; }
+    if (req.headers.origin && req.headers.origin !== origin) {
+      json(res, 403, { error: "Origin rejected" }); return true;
+    }
+    if (await oauth.route(req, res, url)) return true;
+    const authorization = req.headers.authorization ?? "";
+    const match = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(authorization);
+    const grant = match && store.access(hashSessionToken(match[1]));
+    if (!grant) {
+      json(res, 401, { error: "invalid_token" }, { "WWW-Authenticate": `Bearer resource_metadata="${oauth.resourceMetadata}"` }); return true;
+    }
+    if (rateLimited("mcp:grant:" + grant.id, 240, 60000)) { json(res, 429, { error: "rate_limit" }); return true; }
+    if (req.method !== "POST") { json(res, 405, { error: "Method not allowed" }, { Allow: "POST" }); return true; }
+    const protocol = req.headers["mcp-protocol-version"];
+    if (protocol && !versions.includes(protocol)) { json(res, 400, { error: "Unsupported MCP protocol version" }); return true; }
+    let rpc;
+    try { rpc = await body(req, "application/json", 22 * 1024 * 1024); }
+    catch (cause) { json(res, cause.status ?? 400, error(null, -32700, "Invalid request body")); return true; }
+    if (!rpc || Array.isArray(rpc) || rpc.jsonrpc !== "2.0" || typeof rpc.method !== "string" ||
+        (rpc.id !== undefined && typeof rpc.id !== "string" && !Number.isSafeInteger(rpc.id))) {
+      json(res, 400, error(null, -32600, "Invalid Request")); return true;
+    }
+    if (rpc.id === undefined) { res.writeHead(202, { "Cache-Control": "no-store" }); res.end(); return true; }
+    let response;
+    if (rpc.method === "initialize") {
+      response = result(rpc.id, { protocolVersion: versions.includes(rpc.params?.protocolVersion) ? rpc.params.protocolVersion : versions[0],
+        capabilities: { tools: {} }, serverInfo: { name: "life-maps-health", version: "1.0.0" },
+        instructions: "Only use confirmed user-provided medical facts. Ask permission before writing. Do not infer diagnoses or missing lab values. Reads contain only synchronized account data." });
+    } else if (rpc.method === "ping") response = result(rpc.id, {});
+    else if (rpc.method === "tools/list") response = result(rpc.id, { tools: availableTools(grant.scope) });
+    else if (rpc.method === "tools/call") {
+      try {
+        // Recheck after asynchronous body parsing, so a revoked grant cannot write.
+        const active = store.access(hashSessionToken(match[1]));
+        if (!active) { json(res, 401, { error: "invalid_token" }, { "WWW-Authenticate": `Bearer resource_metadata="${oauth.resourceMetadata}"` }); return true; }
+        const data = callHealthTool({ database, encryptionKey, grant: active, name: rpc.params?.name, args: rpc.params?.arguments ?? {} });
+        response = result(rpc.id, { content: [{ type: "text", text: JSON.stringify(data) }] });
+      } catch (cause) {
+        // Do not leak SQLite details or raw health data in internal errors.
+        const message = cause instanceof HealthToolError ? cause.message : "Health operation failed.";
+        response = result(rpc.id, { isError: true, content: [{ type: "text", text: message }] });
+      }
+    } else response = error(rpc.id, -32601, "Method not found");
+    json(res, 200, response);
+    return true;
+  }
+  async function accountRoute(req, res, url, user) {
+    if (url.pathname !== MCP_PATH + "/connections") return false;
+    if (!user) { json(res, 401, { error: "Login required" }); return true; }
+    if (req.method === "GET") {
+      json(res, 200, { url: oauth?.resource ?? null, connections: store?.list(user.id) ?? [] }); return true;
+    }
+    if (req.method === "DELETE" && store) {
+      const id = url.searchParams.get("id");
+      if (!id) { json(res, 400, { error: "Connection ID required" }); return true; }
+      store.revoke(user.id, id); json(res, 200, { ok: true }); return true;
+    }
+    json(res, 405, { error: "Method not allowed" }); return true;
+  }
+  return { publicRoute, accountRoute };
+}

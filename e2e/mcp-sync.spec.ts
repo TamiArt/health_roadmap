@@ -1,0 +1,54 @@
+import { expect, test } from "@playwright/test";
+import { createHash, randomUUID } from "node:crypto";
+
+test("MCP OAuth writes appear in the application and app changes are readable via MCP", async ({ page, request }) => {
+  const origin = "http://127.0.0.1:4173";
+  const email = `mcp-${randomUUID()}@example.test`;
+  const password = "test-password-for-mcp";
+  await page.goto("/");
+  await page.getByRole("button", { name: "Аккаунт и синхронизация" }).click();
+  await page.getByRole("button", { name: "Регистрация", exact: true }).click();
+  await page.getByLabel("Электронная почта").fill(email);
+  await page.locator('input[type="password"]').fill(password);
+  await page.getByRole("button", { name: "Создать аккаунт" }).click();
+  await expect(page.getByText("Синхронизировано", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Подключение ИИ (MCP)" }).click();
+  await expect(page.getByLabel("URL MCP")).toHaveValue(origin + "/api/mcp");
+  const redirect = "https://client.example/callback";
+  const registration = await request.post("/api/mcp/oauth/register", { data: { client_name: "E2E MCP", redirect_uris: [redirect] } });
+  expect(registration.status()).toBe(201);
+  const { client_id } = await registration.json();
+  const verifier = "e".repeat(64);
+  const params = { client_id, redirect_uri: redirect, response_type: "code", code_challenge_method: "S256",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"), state: randomUUID(), scope: "health:read health:write" };
+  const consent = await request.get("/api/mcp/oauth/authorize?" + new URLSearchParams(params));
+  const nonce = /name="nonce" value="([^"]+)"/.exec(await consent.text())![1];
+  const authorized = await request.post("/api/mcp/oauth/authorize", { form: { nonce, request: JSON.stringify(params), email, password, consent: "yes" },
+    headers: { Origin: origin }, maxRedirects: 0 });
+  expect(authorized.status()).toBe(303);
+  const code = new URL(authorized.headers().location).searchParams.get("code")!;
+  const exchange = await request.post("/api/mcp/oauth/token", { form: { grant_type: "authorization_code", client_id, redirect_uri: redirect, code, code_verifier: verifier } });
+  expect(exchange.status()).toBe(200);
+  const { access_token } = await exchange.json();
+  async function call(name: string, args: object) {
+    const response = await request.post("/api/mcp", { headers: { Authorization: "Bearer " + access_token },
+      data: { jsonrpc: "2.0", id: randomUUID(), method: "tools/call", params: { name, arguments: args } } });
+    expect(response.status()).toBe(200);
+    const result = (await response.json()).result;
+    expect(result.isError).toBeFalsy();
+    return JSON.parse(result.content[0].text);
+  }
+  await page.getByRole("button", { name: "Подключение ИИ (MCP)" }).click();
+  await page.getByRole("button", { name: "Аккаунт и синхронизация" }).click();
+  await page.getByRole("button", { name: "Здоровье", exact: true }).click();
+  await page.getByRole("tab", { name: "События", exact: true }).click();
+  await call("append_health_event", { profile: "adult", operationId: randomUUID(), date: "2026-12-28", kind: "other",
+    title: "Запись из MCP", description: "Тестовые данные", facility: "" });
+  await expect(page.getByRole("heading", { name: "Запись из MCP", exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Добавить", exact: true }).click();
+  await page.getByLabel("Дата").fill("2026-12-28");
+  await page.getByLabel("Тип события").selectOption("other");
+  await page.getByLabel("Название события").fill("Запись из приложения");
+  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect.poll(async () => (await call("list_health_records", { profile: "adult", collection: "healthEvents" })).records.map((row: { title: string }) => row.title), { timeout: 20_000 }).toContain("Запись из приложения");
+});
