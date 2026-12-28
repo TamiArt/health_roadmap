@@ -128,6 +128,7 @@ export function createAppServer({
   encryptionKey = parseEncryptionKey(process.env.DATA_ENCRYPTION_KEY),
   secureCookies = process.env.NODE_ENV === "production",
   mcpPublicOrigin = process.env.MCP_PUBLIC_ORIGIN,
+  registrationRateLimit = 5,
 } = {}) {
   const database = new AppDatabase(databasePath);
   const rateLimited = createRateLimiter();
@@ -187,7 +188,7 @@ export function createAppServer({
 
       if (await mcp.accountRoute(request, response, url, user)) return;
 
-      if (authRoute && (method === "POST") && rateLimited(`${ip}:${url.pathname}`, url.pathname.endsWith("/register") ? 5 : 10, 15 * 60 * 1000)) {
+      if (authRoute && (method === "POST") && rateLimited(`${ip}:${url.pathname}`, url.pathname.endsWith("/register") ? registrationRateLimit : 10, 15 * 60 * 1000)) {
         sendJson(response, 429, { error: "Слишком много попыток. Повторите позже." }, { "Retry-After": "900" });
         return;
       }
