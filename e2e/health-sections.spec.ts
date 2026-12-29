@@ -1,3 +1,4 @@
+import { openLocalWorkspace } from "./local-workspace";
 import { expect, test, type Page } from "@playwright/test";
 
 async function waitForCustomLabDataToPersist(page: Page) {
@@ -35,7 +36,7 @@ async function waitForCustomLabDataToPersist(page: Page) {
 }
 
 test("renders the content of every health sub-section", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
 
   await page.getByRole("tab", { name: "Гинеколог", exact: true }).click();
@@ -73,7 +74,7 @@ test("renders the content of every health sub-section", async ({ page }) => {
 });
 
 test("gynecology and urology measurements persist in their own storage namespaces", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
 
   await page.getByRole("tab", { name: "Гинеколог", exact: true }).click();
@@ -107,7 +108,7 @@ test("gynecology and urology measurements persist in their own storage namespace
 });
 
 test("ultrasound records keep the report metadata and up to three files after reload", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "УЗИ", exact: true }).click();
   await page.getByRole("button", { name: "Добавить УЗИ" }).click();
@@ -148,7 +149,7 @@ test("ultrasound records keep the report metadata and up to three files after re
 });
 
 test("child ultrasound archive is isolated to the selected child profile", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить ребёнка" }).click();
@@ -180,7 +181,7 @@ test("child ultrasound archive is isolated to the selected child profile", async
 });
 
 test("users can add a custom lab test and keep it with results after reload", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Анализы", exact: true }).click();
 

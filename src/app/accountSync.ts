@@ -1,4 +1,4 @@
-import { clearStorageWorkspace, exportBackup, getStorageScope, importBackup, readSyncMetadata, setStorageScope, writeSyncMetadata, type BackupPayload } from "./storage";
+import { clearStorageWorkspace, exportBackup, getStorageScope, isStorageScopeCurrent, importBackup, readSyncMetadata, setStorageScope, writeSyncMetadata, type BackupPayload } from "./storage";
 import { backupsEqual, isPristineBackup, mergeBackups } from "./syncMerge";
 export type SyncStatus = "syncing" | "synced" | "offline" | "conflict" | "error";
 export type SyncView = { status: SyncStatus; updatedAt: string | null; pending: boolean; detail: string };
@@ -34,7 +34,7 @@ async function restore(payload: BackupPayload): Promise<void> {
 }
 export async function activateAccountWorkspace(accountId: string, claimGuest = false): Promise<{ guestDataMoved: boolean; conflicts: string[] }> {
   const previousScope = getStorageScope();
-  if (previousScope === accountId) return { guestDataMoved: false, conflicts: [] };
+  if (previousScope === accountId) { setStorageScope(accountId); return { guestDataMoved: false, conflicts: [] }; }
   const guestPayload = claimGuest && previousScope === "guest" ? await local() : null;
   setStorageScope(accountId);
   if (!guestPayload || isPristineBackup(guestPayload)) return { guestDataMoved: false, conflicts: [] };
@@ -51,13 +51,13 @@ export async function activateAccountWorkspace(accountId: string, claimGuest = f
   return { guestDataMoved: true, conflicts: [] };
 }
 
-export function startAccountSync(accountId: string, notify: (state: SyncView) => void) {
+export function startAccountSync(accountId: string, notify: (state: SyncView) => void, onUnauthorized?: () => void) {
   let stopped = false, running = false, queued = false, retryDelay = 2000;
   let debounce: ReturnType<typeof setTimeout> | undefined, retry: ReturnType<typeof setTimeout> | undefined;
   let poll: ReturnType<typeof setInterval> | undefined;
   const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("life-maps:records") : undefined;
   const ensureActive = () => {
-    if (stopped || getStorageScope() !== accountId) throw new Error("Локальное пространство аккаунта изменилось; синхронизация остановлена.");
+    if (stopped || !isStorageScopeCurrent(accountId)) throw new Error("Локальное пространство аккаунта изменилось; синхронизация остановлена.");
   };
   const emit = (status: SyncStatus, pending: boolean, detail: string, updatedAt: string | null = null) =>
     notify({ status, pending, detail, updatedAt });
@@ -71,7 +71,7 @@ export function startAccountSync(accountId: string, notify: (state: SyncView) =>
     debounce = setTimeout(() => void run(), 600);
   };
   const run = async () => {
-    if (stopped || getStorageScope() !== accountId) return;
+    if (stopped || !isStorageScopeCurrent(accountId)) return;
     if (running) { queued = true; return; }
     if (!navigator.onLine) { await savePending(); emit("offline", true, "Нет интернета. Изменения сохранены в очереди."); return; }
     running = true; emit("syncing", true, "Синхронизация с аккаунтом…");
@@ -114,6 +114,7 @@ export function startAccountSync(accountId: string, notify: (state: SyncView) =>
         const operationId = meta?.operationId ?? crypto.randomUUID();
         await writeSyncMetadata(key(accountId), { accountId, revision: remote.revision, updatedAt: remote.updatedAt,
           base: meta?.base ?? null, pending: true, operationId } satisfies Meta);
+        ensureActive();
         try { revision = await push(result, remote.revision, operationId); }
         catch (cause) {
           if (!(cause instanceof Error) || (cause as Error & {status?:number}).status !== 409) throw cause;
@@ -136,6 +137,7 @@ export function startAccountSync(accountId: string, notify: (state: SyncView) =>
             const retryOperationId = crypto.randomUUID();
             await writeSyncMetadata(key(accountId), { accountId, revision: remote.revision, updatedAt: remote.updatedAt,
               base: meta?.base ?? null, pending: true, operationId: retryOperationId } satisfies Meta);
+            ensureActive();
             revision = await push(result, remote.revision, retryOperationId);
           } else revision = remote.revision;
         }
@@ -144,7 +146,8 @@ export function startAccountSync(accountId: string, notify: (state: SyncView) =>
       await writeSyncMetadata(key(accountId), { accountId, revision, updatedAt, base: result, pending: false } satisfies Meta);
       retryDelay = 2000; emit("synced", false, "Все изменения синхронизированы.", updatedAt);
     } catch (cause) {
-      if (stopped || getStorageScope() !== accountId) return;
+      if (stopped || !isStorageScopeCurrent(accountId)) return;
+      if ((cause as { status?: number })?.status === 401) { onUnauthorized?.(); return; }
       await savePending().catch(() => undefined);
       emit("error", true, cause instanceof Error ? cause.message : "Не удалось выполнить синхронизацию.");
       if (!stopped) { retry = setTimeout(() => void run(), retryDelay); retryDelay = Math.min(retryDelay * 2, 60000); }
@@ -176,6 +179,7 @@ export function startAccountSync(accountId: string, notify: (state: SyncView) =>
         ensureActive();
         const operationId = meta.operationId ?? crypto.randomUUID();
         await writeSyncMetadata(key(accountId), { ...meta, operationId, pending: true } satisfies Meta);
+        ensureActive();
         const revision = await push(resolved.payload, meta.revision, operationId);
         ensureActive();
         await restore(resolved.payload);
@@ -184,6 +188,7 @@ export function startAccountSync(accountId: string, notify: (state: SyncView) =>
         emit("synced", false, strategy === "local" ? "Конфликт разрешён: выбраны изменения этого устройства; остальные независимые изменения сохранены." :
           "Конфликт разрешён: выбраны серверные значения; остальные независимые изменения сохранены.", updatedAt);
       } catch (cause) {
+        if ((cause as { status?: number })?.status === 401) { onUnauthorized?.(); return; }
         emit("error", true, cause instanceof Error ? cause.message : "Не удалось разрешить конфликт.");
       }
     },

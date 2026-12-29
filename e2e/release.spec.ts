@@ -1,25 +1,8 @@
+import { openAccountPanel } from "./local-workspace";
 import { expect, test } from "@playwright/test";
 
 const email = `release-${Date.now()}@example.test`;
 const password = "release-test-password-2026";
-
-async function openAccountPanel(page: import("@playwright/test").Page) {
-  const toggle = page.getByRole("button", { name: "Аккаунт и синхронизация" });
-  const registration = page.getByRole("button", { name: "Регистрация", exact: true });
-  const signedIn = page.getByText("Выполнен вход", { exact: true });
-  const panelContent = registration.or(signedIn);
-
-  await expect(toggle).toBeVisible({ timeout: 10_000 });
-
-  // The panel may already be open after account-state restoration or remain open after logout.
-  if (await toggle.getAttribute("aria-expanded") !== "true") {
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true", { timeout: 10_000 });
-  }
-
-  // Wait for either the guest registration action or the authenticated account state.
-  await expect(panelContent).toBeVisible({ timeout: 10_000 });
-}
 
 async function waitUntilSynced(page: import("@playwright/test").Page) {
   await expect(page.getByText("Синхронизировано", { exact: true })).toBeVisible({ timeout: 20_000 });
@@ -27,12 +10,12 @@ async function waitUntilSynced(page: import("@playwright/test").Page) {
 
 test("registers an account and synchronizes online/offline edits and deletions between two browser devices", async ({ browser, page }) => {
   await page.goto("/");
-  await openAccountPanel(page);
   await page.getByRole("button", { name: "Регистрация", exact: true }).click();
   await page.getByLabel("Электронная почта").fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
 
+  await openAccountPanel(page);
   await expect(page.getByText("Выполнен вход", { exact: true })).toBeVisible();
   await waitUntilSynced(page);
 
@@ -91,11 +74,11 @@ test("registers an account and synchronizes online/offline edits and deletions b
 
   await page.getByRole("button", { name: "Выйти", exact: true }).click();
   await expect(page.getByText("Выполнен вход", { exact: true })).toHaveCount(0);
-  await openAccountPanel(page);
   await page.getByRole("button", { name: "Вход", exact: true }).click();
   await page.getByLabel("Электронная почта").fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await openAccountPanel(page);
   await expect(page.getByText("Выполнен вход", { exact: true })).toBeVisible();
   await waitUntilSynced(page);
 });

@@ -1,3 +1,4 @@
+import { openAccountPanel } from "./local-workspace";
 import { expect, test } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
 
@@ -6,11 +7,11 @@ test("MCP OAuth writes appear in the application and app changes are readable vi
   const email = `mcp-${randomUUID()}@example.test`;
   const password = "test-password-for-mcp";
   await page.goto("/");
-  await page.getByRole("button", { name: "Аккаунт и синхронизация" }).click();
   await page.getByRole("button", { name: "Регистрация", exact: true }).click();
   await page.getByLabel("Электронная почта").fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
+  await openAccountPanel(page);
   await expect(page.getByText("Синхронизировано", { exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Подключение ИИ (MCP)" }).click();
   await expect(page.getByLabel("URL MCP")).toHaveValue(origin + "/api/mcp");

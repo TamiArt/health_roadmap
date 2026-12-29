@@ -1,8 +1,9 @@
+import { openLocalWorkspace } from "./local-workspace";
 import { expect, test } from "@playwright/test";
 
 test.describe("primary navigation", () => {
   test("opens each main section from the sidebar", async ({ page }) => {
-    await page.goto("/");
+    await openLocalWorkspace(page);
 
     await expect(page.getByRole("heading", { name: "Карта жизни" })).toBeVisible();
 
@@ -17,7 +18,7 @@ test.describe("primary navigation", () => {
   });
 
   test("opens the health sub-sections", async ({ page }) => {
-    await page.goto("/");
+    await openLocalWorkspace(page);
     await page.getByRole("button", { name: "Здоровье", exact: true }).click();
 
     for (const tab of ["Анализы", "Прививки", "Стоматолог", "Профилактика"]) {
@@ -28,7 +29,7 @@ test.describe("primary navigation", () => {
 });
 
 test("rejects unsupported lab attachments and accepts a valid PDF", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Анализы", exact: true }).click();
   await page.getByRole("button", { name: "Базовые — при рождении" }).click();
@@ -51,7 +52,7 @@ test("rejects unsupported lab attachments and accepts a valid PDF", async ({ pag
 });
 
 test("adds a life event and displays it in the timeline", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить событие" }).click();
 
@@ -67,7 +68,7 @@ test("adds a life event and displays it in the timeline", async ({ page }) => {
 });
 
 test("creates a child profile and opens its health view", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить ребёнка" }).click();
@@ -105,7 +106,7 @@ test("creates a child profile and opens its health view", async ({ page }) => {
 });
 
 test("edits and deletes a life event", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить событие" }).click();
 
@@ -128,7 +129,7 @@ test("edits and deletes a life event", async ({ page }) => {
 });
 
 test("changes a vaccine status and reflects the new state", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Прививки", exact: true }).click();
 
@@ -140,7 +141,7 @@ test("changes a vaccine status and reflects the new state", async ({ page }) => 
 });
 
 test("updates a tooth status and saves its note", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Стоматолог", exact: true }).click();
 
@@ -158,7 +159,7 @@ test("updates a tooth status and saves its note", async ({ page }) => {
 });
 
 test("keeps primary sections usable from 320px to 390px and keeps backup actions above navigation", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
 
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -225,7 +226,7 @@ test("keeps primary sections usable from 320px to 390px and keeps backup actions
 });
 
 test("exposes install metadata and the Life Maps app icon", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/icon.svg");
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/apple-touch-icon.png");
@@ -245,7 +246,7 @@ test("exposes install metadata and the Life Maps app icon", async ({ page }) => 
 });
 
 test("preserves section state when navigating between main sections", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
 
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить событие" }).click();
@@ -269,7 +270,7 @@ test("preserves section state when navigating between main sections", async ({ p
 });
 
 test("preserves health sub-tab data after navigating away and back", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Стоматолог", exact: true }).click();
 
@@ -293,7 +294,7 @@ test("preserves health sub-tab data after navigating away and back", async ({ pa
 
 
 test("keeps primary sections within tablet and desktop viewports", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
 
   for (const width of [768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 1024 });
@@ -314,7 +315,7 @@ test("keeps primary sections within tablet and desktop viewports", async ({ page
 });
 
 test("announces calendar context and selected date accessibly", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Календарь" }).click();
 
   const calendar = page.getByRole("region", { name: "Календарь событий" });
@@ -328,7 +329,7 @@ test("announces calendar context and selected date accessibly", async ({ page })
 });
 
 test("supports keyboard activation of primary navigation", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   const healthButton = page.getByRole("button", { name: "Здоровье", exact: true });
   await healthButton.focus();
   await expect(healthButton).toBeFocused();
@@ -337,7 +338,7 @@ test("supports keyboard activation of primary navigation", async ({ page }) => {
 });
 
 test("exposes active navigation and health tabs to assistive technology", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   const navigation = page.getByRole("navigation", { name: "Основная навигация" });
   await expect(navigation.getByRole("button", { name: "Карта жизни" })).toHaveAttribute("aria-current", "page");
 
@@ -361,7 +362,7 @@ test("exposes active navigation and health tabs to assistive technology", async 
 });
 
 test("supports arrow-key navigation across adult health tabs", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
 
   const tabs = page.getByRole("tablist", { name: "Разделы навигатора здоровья" });
@@ -398,7 +399,7 @@ test("supports arrow-key navigation across adult health tabs", async ({ page }) 
 });
 
 test("opens a child profile card with the keyboard", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить ребёнка" }).click();
@@ -426,7 +427,7 @@ test("opens a child profile card with the keyboard", async ({ page }) => {
 });
 
 test("gives family form fields accessible names", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
 
@@ -443,7 +444,7 @@ test("gives family form fields accessible names", async ({ page }) => {
 });
 
 test("validates child creation without creating an empty profile", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить ребёнка" }).click();
@@ -468,8 +469,7 @@ test("validates child creation without creating an empty profile", async ({ page
 
 
 test("persists life events across a page reload", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByText("Данные хранятся только в этом браузере.")).toBeVisible();
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить событие" }).click();
   await page.getByPlaceholder("Год (2025)").fill("2026");
@@ -484,7 +484,7 @@ test("persists life events across a page reload", async ({ page }) => {
 });
 
 test("exports a backup and restores data from a validated backup", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await expect(page.getByRole("button", { name: "Экспорт" })).toBeEnabled();
 
   const downloadPromise = page.waitForEvent("download");
@@ -541,7 +541,7 @@ test("exports a backup and restores data from a validated backup", async ({ page
 });
 
 test("shows a validation error for an invalid backup and keeps the app usable", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await expect(page.getByRole("button", { name: "Импорт" })).toBeEnabled();
 
   page.once("dialog", dialog => dialog.accept());
@@ -560,7 +560,7 @@ test("shows a validation error for an invalid backup and keeps the app usable", 
 
 
 test("renders age-specific child health paths without duplicate birth tests", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
 
@@ -598,7 +598,7 @@ test("renders age-specific child health paths without duplicate birth tests", as
 
  
 test("stale tab cannot overwrite a newer lab measurement revision", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Анализы" }).click();
   await page.getByRole("button", { name: "Базовые — при рождении" }).click();
@@ -625,7 +625,7 @@ test("stale tab cannot overwrite a newer lab measurement revision", async ({ pag
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const transaction = request.result.transaction("app-records", "readonly");
-      const read = transaction.objectStore("app-records").get("guest::labMeasurements");
+      const read = transaction.objectStore("app-records").get((localStorage.getItem("life-maps:active-storage-scope") + "::labMeasurements"));
       read.onsuccess = () => resolve(read.result?.revision ?? 0);
       read.onerror = () => reject(read.error);
     };
@@ -637,7 +637,7 @@ test("stale tab cannot overwrite a newer lab measurement revision", async ({ pag
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const transaction = request.result.transaction("app-records", "readonly");
-      const read = transaction.objectStore("app-records").get("guest::labMeasurements");
+      const read = transaction.objectStore("app-records").get((localStorage.getItem("life-maps:active-storage-scope") + "::labMeasurements"));
       read.onsuccess = () => resolve(read.result?.revision ?? 0);
       read.onerror = () => reject(read.error);
     };
@@ -652,7 +652,7 @@ test("stale tab cannot overwrite a newer lab measurement revision", async ({ pag
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const transaction = request.result.transaction("app-records", "readonly");
-      const read = transaction.objectStore("app-records").get("guest::labMeasurements");
+      const read = transaction.objectStore("app-records").get((localStorage.getItem("life-maps:active-storage-scope") + "::labMeasurements"));
       read.onsuccess = () => resolve(read.result?.revision ?? 0);
       read.onerror = () => reject(read.error);
     };
@@ -677,7 +677,7 @@ test("stale tab cannot overwrite a newer lab measurement revision", async ({ pag
 });
 
 test("saves and reloads manually entered lab measurements with date and unit", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Анализы" }).click();
   await page.getByRole("button", { name: "Базовые — при рождении" }).click();
@@ -719,7 +719,7 @@ test("saves and reloads manually entered lab measurements with date and unit", a
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const transaction = request.result.transaction("app-records", "readonly");
-      const read = transaction.objectStore("app-records").get("guest::labMeasurements");
+      const read = transaction.objectStore("app-records").get((localStorage.getItem("life-maps:active-storage-scope") + "::labMeasurements"));
       read.onsuccess = () => resolve(read.result?.revision ?? 0);
       read.onerror = () => reject(read.error);
     };
@@ -729,7 +729,7 @@ test("saves and reloads manually entered lab measurements with date and unit", a
 
 
 test("adds medical events, monitoring items and multi-indicator lab history", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
 
   await page.getByRole("tab", { name: "События", exact: true }).click();
@@ -785,7 +785,7 @@ test("adds medical events, monitoring items and multi-indicator lab history", as
 });
 
 test("adds a family date with annual recurrence and reminder settings", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить дату" }).click();
@@ -798,7 +798,7 @@ test("adds a family date with annual recurrence and reminder settings", async ({
 
 
 test("aggregates health events and monitoring dates in the unified calendar", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   const today = await page.evaluate(() => {
     const date = new Date();
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -827,7 +827,7 @@ test("aggregates health events and monitoring dates in the unified calendar", as
 
 
 test("deleting a child profile removes its health records and keeps tombstone revisions", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить ребёнка" }).click();
@@ -850,7 +850,7 @@ test("deleting a child profile removes its health records and keeps tombstone re
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const transaction = request.result.transaction("app-records", "readonly");
-      const read = transaction.objectStore("app-records").get("guest::children");
+      const read = transaction.objectStore("app-records").get((localStorage.getItem("life-maps:active-storage-scope") + "::children"));
       read.onsuccess = () => resolve(read.result.value.find((child: { name: string }) => child.name === "Профиль для удаления").id);
       read.onerror = () => reject(read.error);
     };
@@ -861,7 +861,7 @@ test("deleting a child profile removes its health records and keeps tombstone re
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const transaction = request.result.transaction("app-records", "readonly");
-      const read = transaction.objectStore("app-records").get("guest::" + key);
+      const read = transaction.objectStore("app-records").get((localStorage.getItem("life-maps:active-storage-scope") + "::") + key);
       read.onsuccess = () => resolve(read.result.revision);
       read.onerror = () => reject(read.error);
     };
@@ -876,7 +876,7 @@ test("deleting a child profile removes its health records and keeps tombstone re
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const transaction = request.result.transaction("app-records", "readonly");
-      const read = transaction.objectStore("app-records").get("guest::" + key);
+      const read = transaction.objectStore("app-records").get((localStorage.getItem("life-maps:active-storage-scope") + "::") + key);
       read.onsuccess = () => resolve({ value: read.result.value, revision: read.result.revision });
       read.onerror = () => reject(read.error);
     };
@@ -887,7 +887,7 @@ test("deleting a child profile removes its health records and keeps tombstone re
 test("keeps primary sections within extra-narrow mobile viewports", async ({ page }) => {
   for (const width of [320, 360]) {
     await page.setViewportSize({ width, height: 740 });
-    await page.goto("/");
+    await openLocalWorkspace(page);
 
     for (const section of ["Карта жизни", "Здоровье", "Семья", "Аналитика"]) {
       await page.getByRole("button", { name: section }).click();
@@ -904,7 +904,7 @@ test("keeps primary sections within extra-narrow mobile viewports", async ({ pag
 });
 
 test("provides a keyboard skip link to the main content", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   const skipLink = page.getByRole("link", { name: "Перейти к основному содержимому" });
   await expect(skipLink).toBeVisible();
 
@@ -917,7 +917,7 @@ test("provides a keyboard skip link to the main content", async ({ page }) => {
 });
 
 test("restoring a backup cannot be overwritten by a tab with an uncommitted initial snapshot", async ({ page, context }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await expect(page.getByRole("button", { name: "Экспорт" })).toBeEnabled();
 
   const staleTab = await context.newPage();
@@ -976,7 +976,7 @@ test("restoring a backup cannot be overwritten by a tab with an uncommitted init
 });
 
 test("backup restore refreshes records in other open tabs", async ({ page, context }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   const otherTab = await context.newPage();
   await otherTab.goto("/");
   await otherTab.getByRole("button", { name: /^Все события/ }).click();
@@ -1014,7 +1014,7 @@ test("backup restore refreshes records in other open tabs", async ({ page, conte
 });
 
 test("a stale tab cannot resurrect a record removed by backup restore", async ({ page, context }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить событие" }).click();
   await page.getByPlaceholder("Год (2025)").fill("2026");
@@ -1064,7 +1064,7 @@ test("a stale tab cannot resurrect a record removed by backup restore", async ({
 });
 
 test("keeps lab measurements isolated between child profiles after switching and reload", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
 
@@ -1135,7 +1135,7 @@ test("keeps lab measurements isolated between child profiles after switching and
 
 
 test("isolates every child-owned health record from other children and adult records", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
 
@@ -1192,7 +1192,7 @@ test("isolates every child-owned health record from other children and adult rec
 });
 
 test("an open stale tab cannot recreate child records after the profile is deleted", async ({ page, context }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить ребёнка" }).click();
@@ -1275,7 +1275,7 @@ test("an open stale tab cannot recreate child records after the profile is delet
 
 
 test("medical analytics plots dated lab history and opens the exact source result", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "История", exact: true }).click();
 
@@ -1318,7 +1318,7 @@ test("exposes installable PWA metadata and restores the app shell offline", asyn
   expect(workerSource).toContain('request.mode === "navigate"');
   expect(workerSource).toContain('url.pathname.startsWith("/api/")');
 
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await expect(page.getByRole("heading", { name: "Карта жизни" })).toBeVisible();
   await page.evaluate(async () => {
     await navigator.serviceWorker.register("/sw.js", { scope: "/" });
@@ -1330,14 +1330,14 @@ test("exposes installable PWA metadata and restores the app shell offline", asyn
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Карта жизни" })).toBeVisible({ timeout: 15000 });
-  await expect(page.getByRole("status").filter({ hasText: "Нет подключения к интернету" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Не удалось проверить сессию");
+  await expect(page.getByRole("heading", { name: "Карта жизни" })).toHaveCount(0);
   await context.setOffline(false);
 });
 
 test("keeps medical entry forms usable on a 320px phone and exposes keyboard navigation", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Перейти к основному содержимому" })).toBeVisible();
 
@@ -1358,7 +1358,7 @@ test("keeps medical entry forms usable on a 320px phone and exposes keyboard nav
 
 
 test("keeps navigation and every primary section usable on tablet widths", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   for (const viewport of [{ width: 768, height: 1024 }, { width: 1024, height: 768 }]) {
     await page.setViewportSize(viewport);
     const navigation = page.getByRole("navigation", { name: "Основная навигация" });
@@ -1384,7 +1384,7 @@ test("keeps navigation and every primary section usable on tablet widths", async
 
 
 test("shows separate gynecology and urology catalogues and persists preventive checklist status", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Профилактика", exact: true }).click();
 

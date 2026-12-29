@@ -1,7 +1,8 @@
+import { openLocalWorkspace } from "./local-workspace";
 import { test, expect } from "@playwright/test";
 
 test("tracks sparse entries by date and time, edits and deletes", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Отслеживаю сейчас" }).click();
   await expect(page.getByRole("heading", { name: "Отслеживаю сейчас" })).toBeVisible();
   const form = page.locator("#tracking-form");
@@ -35,9 +36,8 @@ test("tracks sparse entries by date and time, edits and deletes", async ({ page 
 });
 
 test("settings exposes MCP link to signed-in user", async ({ page }) => {
-  await page.route("**/api/auth/me", route => route.fulfill({ json: { user: { id: "test-user", email: "test@example.invalid" } } }));
   await page.route("**/api/mcp/connections", route => route.fulfill({ json: { url: "https://example.invalid/api/mcp", connections: [] } }));
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Настройки", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
   await expect(page.getByLabel("URL MCP")).toHaveValue("https://example.invalid/api/mcp");
