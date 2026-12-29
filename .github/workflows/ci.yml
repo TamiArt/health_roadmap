@@ -23,11 +23,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
+          # Action runtime is Node 24; application CI stays on Node 22.
           node-version: 22
+          package-manager-cache: false
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: TypeScript check
