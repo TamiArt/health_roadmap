@@ -25,6 +25,8 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
   await put(alice, { children: [{ id: "child-a", name: "Child A", birthYear: 2020, emoji: "★" }],
     healthEvents: [{ id: "existing", title: "Existing", date: "2026-12-01", description: "", kind: "other" }] });
   await put(bob, { healthEvents: [{ id: "private", title: "Other account", date: "2026-12-01", description: "", kind: "other" }] });
+  assert.equal((await send("/api/mcp", {}, { Origin: "https://foreign.example" })).status, 403);
+  assert.equal((await send("/api/mcp", {}, { Origin: "null" })).status, 403);
   const unauthorized = await send("/api/mcp", {});
   assert.equal(unauthorized.status, 401);
   assert.match(unauthorized.headers.get("www-authenticate"), /oauth-protected-resource/);
@@ -41,14 +43,19 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
   async function authorize(scope) {
     const params = { client_id: client.client_id, redirect_uri: redirect, response_type: "code", code_challenge: challenge,
       code_challenge_method: "S256", state: "test-state", resource: resource.resource, scope };
-    const page = await request("/api/mcp/oauth/authorize?" + new URLSearchParams(params));
+    const page = await request("/api/mcp/oauth/authorize?" + new URLSearchParams(params), { headers: { Origin: "https://client.example" } });
     assert.equal(page.status, 200);
     assert.equal(page.headers.get("cache-control"), "no-store");
+    assert.equal(page.headers.get("referrer-policy"), "same-origin");
+    assert.match(page.headers.get("content-security-policy"), /form-action 'self' https:\/\/client\.example;/);
     const nonce = /name="nonce" value="([^"]+)"/.exec(await page.text())[1];
     const input = { nonce, request: JSON.stringify(params), email: "alice@example.test", password: "long-password-123", consent: "yes" };
     assert.equal((await form("/api/mcp/oauth/authorize", input, { Origin: "https://foreign.example" })).status, 403);
+    assert.equal((await form("/api/mcp/oauth/authorize", input, { Origin: "null" })).status, 403);
+    assert.equal((await form("/api/mcp/oauth/authorize", input)).status, 403);
     const response = await form("/api/mcp/oauth/authorize", input, { Origin: publicOrigin });
     assert.equal(response.status, 303);
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
     const location = new URL(response.headers.get("location"));
     assert.equal(location.searchParams.get("state"), "test-state");
     const code = location.searchParams.get("code");
