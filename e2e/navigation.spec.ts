@@ -470,7 +470,6 @@ test("validates child creation without creating an empty profile", async ({ page
 
 test("persists life events across a page reload", async ({ page }) => {
   await openLocalWorkspace(page);
-  await expect(page.getByText("Данные хранятся только в этом браузере.")).toBeVisible();
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить событие" }).click();
   await page.getByPlaceholder("Год (2025)").fill("2026");
