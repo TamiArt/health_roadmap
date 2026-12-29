@@ -14,6 +14,9 @@ const FamilySection = lazy(() => import("./FamilySection").then(module => ({ def
 const CalendarSection = lazy(() => import("./CalendarSection").then(module => ({ default: module.CalendarSection })));
 const AnalyticsSection = lazy(() => import("./AnalyticsSection").then(module => ({ default: module.AnalyticsSection })));
 
+const CurrentTrackingSection = lazy(() => import("./CurrentTrackingSection").then(module => ({ default: module.CurrentTrackingSection })));
+const SettingsSection = lazy(() => import("./SettingsSection").then(module => ({ default: module.SettingsSection })));
+
 function SectionFallback() {
   return <div role="status" aria-live="polite" aria-busy="true" className="p-8 text-sm text-muted-foreground">Загрузка раздела…</div>;
 }
@@ -107,6 +110,8 @@ function AppContent() {
             <Suspense fallback={<SectionFallback />}><AnalyticsSection children={children} onNavigate={navigateTo} onOpenSource={(source, sourceId, pointId, profileId) => { if (profileId) { navigateTo("family"); const section = source === "monitoring" ? "monitoring" : "tests"; const key = source === "lab-result" ? `childHealth:${profileId}:labResultEntries` : source === "manual" ? `childHealth:${profileId}:labMeasurements` : `childHealth:${profileId}:healthMonitoring`; const recordId = source === "monitoring" ? `${sourceId}-${pointId}` : sourceId; window.setTimeout(() => window.dispatchEvent(new CustomEvent("life-maps:open-child-history-source", { detail: { childId: profileId, source: { key, recordId, section } } })), 700); return; } const tab = source === "lab-result" ? "history" : source === "manual" ? "tests" : "monitoring"; setHealthInitialTab(tab); navigateTo("health"); window.setTimeout(() => { const target = source === "monitoring" ? `medical-source-monitoring-${sourceId}-${pointId}` : `medical-source-tests-${sourceId}`; document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 650); }} /></Suspense>
           </motion.div>
         )}
+        {visitedSections.has("tracking") && <div hidden={section !== "tracking"}><Suspense fallback={<SectionFallback />}><CurrentTrackingSection /></Suspense></div>}
+        {visitedSections.has("settings") && <div hidden={section !== "settings"}><Suspense fallback={<SectionFallback />}><SettingsSection active={section === "settings"} /></Suspense></div>}
       </main>
     </div>
   );

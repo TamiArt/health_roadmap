@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { hashJson, isOperationId, loadAccountData, saveAccountData } from "../account-data.mjs";
 import { validateBackupPayload } from "../backup-validation.mjs";
 
-const collections = ["healthEvents", "healthMonitoring", "labResultEntries", "labMeasurements", "labUploads",
+const collections = ["currentTracking", "healthEvents", "healthMonitoring", "labResultEntries", "labMeasurements", "labUploads",
   "labCustomTests", "gynecologyLabUploads", "gynecologyLabMeasurements", "gynecologyLabCustomTests",
   "urologyLabUploads", "urologyLabMeasurements", "urologyLabCustomTests", "ultrasoundRecords", "vaccineRecords",
   "vaccineStatuses", "calendarEvents", "toothData"];
@@ -23,6 +23,7 @@ const tools = [
   { name: "list_profiles", description: "List adult and child profiles in the authorized account. Only synchronized server data is visible.", inputSchema: obj({}) },
   { name: "list_health_records", description: "Read a page of health records for one profile and collection. Document bytes omitted.", inputSchema: obj({ profile, collection: { enum: collections }, offset: page }, ["profile", "collection"]) },
   { name: "read_health_document", description: "Read an original medical attachment by document ID in base64 chunks. Request only with user permission.", inputSchema: obj({ profile, collection: { enum: ["labUploads", "gynecologyLabUploads", "urologyLabUploads", "labResultEntries", "ultrasoundRecords", "vaccineRecords"] }, documentId: text(200), offset: { type: "integer", minimum: 0 } }, ["profile", "collection", "documentId"]) },
+  { name: "append_current_tracking", description: "Add a confirmed temperature, glucose or medication observation (at least one). Adult profile only; date and local time required.", inputSchema: obj({ profile, operationId: op, date, time: { type: "string", pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }, temperature: { type: "number", description: "Degrees Celsius" }, glucose: obj({ value: { type: "number" }, unit: { enum: ["mmol/L", "mg/dL"] } }), medication: obj({ name: text(120), dose: text(120) }, ["name"]) }, ["profile", "operationId", "date", "time"]) },
   { name: "append_health_event", description: "Add a confirmed medical event, not a generated diagnosis. Never overwrites records.", inputSchema: obj({ profile, operationId: op, date, kind: { enum: ["operation", "fracture", "injury", "hospitalization", "diagnosis", "procedure", "other"] }, title: text(120), description: text(1000), facility: text(160) }) },
   { name: "append_lab_result", description: "Add a confirmed lab report and optional original PDF/image documents.", inputSchema: obj({ profile, operationId: op, date, testName: text(120), notes: text(1000), indicators: { type: "array", minItems: 1, maxItems: 100, items: obj({ name: text(100), value: { type: "number" }, unit: text(24), referenceRange: text(60) }, ["name", "value", "unit"]) }, documents: docs }, ["profile", "operationId", "date", "testName", "notes", "indicators"]) },
   { name: "append_ultrasound", description: "Add a confirmed ultrasound report with optional original PDF/image attachments.", inputSchema: obj({ profile, operationId: op, date, type: text(120), doctorSurname: text(100), result: text(5000), documents: docs }, ["profile", "operationId", "date", "type", "doctorSurname", "result"]) },
@@ -35,6 +36,7 @@ export function availableTools(scope) {
 function recordKey(records, id, collection) {
   if (!collections.includes(collection)) fail("Unknown collection.");
   if (id === "adult") return collection === "toothData" ? "adultToothData" : collection;
+  if (collection === "currentTracking") fail("Current tracking is available only for the adult profile.");
   if (typeof id !== "string" || !records.children?.some(child => child.id === id)) fail("Unknown profile.");
   return `childHealth:${id}:${collection}`;
 }
@@ -77,12 +79,12 @@ function documents(input, id) {
   });
 }
 
-export function callHealthTool({ database, encryptionKey, grant, name, args }) {
+export async function callHealthTool({ database, encryptionKey, grant, name, args }) {
   const definition = availableTools(grant.scope).find(tool => tool.name === name);
   if (!definition) fail("Tool unavailable for this connection.");
   if (!args || typeof args !== "object" || Array.isArray(args) ||
       Object.keys(args).some(key => !Object.hasOwn(definition.inputSchema.properties, key))) fail("Invalid arguments.");
-  const current = loadAccountData(database, grant.user_id, encryptionKey);
+  const current = await loadAccountData(database, grant.user_id, encryptionKey);
   const records = current.payload?.records ?? {};
   if (name === "list_profiles") return { revision: current.revision, profiles: [{ id: "adult", name: "Adult" },
     ...(records.children ?? []).map(({ id, name }) => ({ id, name }))] };
@@ -114,7 +116,7 @@ export function callHealthTool({ database, encryptionKey, grant, name, args }) {
   // Namespace operation hash; the same UUID cannot be reused for a different operation.
   const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
   const requestHash = hashJson(canonical({ source: "mcp", name, args }));
-  const previous = database.database.prepare("SELECT request_hash, revision FROM sync_operations WHERE user_id = ? AND operation_id = ?").get(grant.user_id, args.operationId);
+  const previous = await database.database.prepare("SELECT request_hash, revision FROM sync_operations WHERE user_id = ? AND operation_id = ?").get(grant.user_id, args.operationId);
   const id = createHash("sha256").update("mcp:" + args.operationId).digest("hex").slice(0, 32);
   if (previous) {
     if (previous.request_hash !== requestHash) fail("Operation ID already used with different data.");
@@ -122,7 +124,12 @@ export function callHealthTool({ database, encryptionKey, grant, name, args }) {
   }
   const common = { id, date: str(args.date, 10), _version: 1, _updatedAt: new Date().toISOString() };
   let collection, entry;
-  if (name === "append_health_event") {
+  if (name === "append_current_tracking") {
+    collection = "currentTracking";
+    entry = { ...common, time: args.time, ...(args.temperature === undefined ? {} : { temperature: args.temperature }),
+      ...(args.glucose === undefined ? {} : { glucose: args.glucose }),
+      ...(args.medication === undefined ? {} : { medication: { name: args.medication?.name, dose: args.medication?.dose ?? "" } }) };
+  } else if (name === "append_health_event") {
     collection = "healthEvents";
     if (!definition.inputSchema.properties.kind.enum.includes(args.kind)) fail("Invalid event kind.");
     entry = { ...common, kind: args.kind, title: str(args.title, 120), description: str(args.description, 1000, false), facility: str(args.facility, 160, false) };
@@ -144,7 +151,7 @@ export function callHealthTool({ database, encryptionKey, grant, name, args }) {
     records: { ...records, [key]: [...(records[key] ?? []), entry] } };
   if (!validateBackupPayload(payload)) fail("Invalid health record or profile.");
   if (Buffer.byteLength(JSON.stringify(payload)) > 100 * 1024 * 1024) fail("Account snapshot would exceed size limit.");
-  const saved = saveAccountData(database, grant.user_id, encryptionKey, payload, current.revision, args.operationId, requestHash);
+  const saved = await saveAccountData(database, grant.user_id, encryptionKey, payload, current.revision, args.operationId, requestHash);
   if (saved.conflict) fail("Concurrent change or reused operation ID; read latest data and retry.");
   return { id, revision: saved.revision, duplicate: saved.duplicate };
 }

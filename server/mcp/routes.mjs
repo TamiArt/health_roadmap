@@ -9,7 +9,7 @@ const metadataPaths = ["/.well-known/oauth-protected-resource", "/.well-known/oa
 const result = (id, value) => ({ jsonrpc: "2.0", id, result: value });
 const error = (id, code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
 
-export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLimited }) {
+export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLimited, store: providedStore }) {
   let origin;
   if (publicOrigin) {
     const url = new URL(publicOrigin);
@@ -19,7 +19,7 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLim
     }
     origin = url.origin;
   }
-  const store = origin ? new McpStore(database.database) : null;
+  const store = origin ? (providedStore ?? new McpStore(database.database)) : null;
   const oauth = store ? createOAuth({ database, store, origin, rateLimited }) : null;
   async function publicRoute(req, res, url) {
     if (url.pathname !== MCP_PATH && !url.pathname.startsWith(MCP_PATH + "/oauth/") && !metadataPaths.includes(url.pathname)) return false;
@@ -30,11 +30,11 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLim
     if (await oauth.route(req, res, url)) return true;
     const authorization = req.headers.authorization ?? "";
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(authorization);
-    const grant = match && store.access(hashSessionToken(match[1]));
+    const grant = match && await store.access(hashSessionToken(match[1]));
     if (!grant) {
       json(res, 401, { error: "invalid_token" }, { "WWW-Authenticate": `Bearer resource_metadata="${oauth.resourceMetadata}"` }); return true;
     }
-    if (rateLimited("mcp:grant:" + grant.id, 240, 60000)) { json(res, 429, { error: "rate_limit" }); return true; }
+    if (await rateLimited("mcp:grant:" + grant.id, 240, 60000)) { json(res, 429, { error: "rate_limit" }); return true; }
     if (req.method !== "POST") { json(res, 405, { error: "Method not allowed" }, { Allow: "POST" }); return true; }
     const protocol = req.headers["mcp-protocol-version"];
     if (protocol && !versions.includes(protocol)) { json(res, 400, { error: "Unsupported MCP protocol version" }); return true; }
@@ -56,9 +56,9 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLim
     else if (rpc.method === "tools/call") {
       try {
         // Recheck after asynchronous body parsing, so a revoked grant cannot write.
-        const active = store.access(hashSessionToken(match[1]));
+        const active = await store.access(hashSessionToken(match[1]));
         if (!active) { json(res, 401, { error: "invalid_token" }, { "WWW-Authenticate": `Bearer resource_metadata="${oauth.resourceMetadata}"` }); return true; }
-        const data = callHealthTool({ database, encryptionKey, grant: active, name: rpc.params?.name, args: rpc.params?.arguments ?? {} });
+        const data = await callHealthTool({ database, encryptionKey, grant: active, name: rpc.params?.name, args: rpc.params?.arguments ?? {} });
         response = result(rpc.id, { content: [{ type: "text", text: JSON.stringify(data) }] });
       } catch (cause) {
         // Do not leak SQLite details or raw health data in internal errors.
@@ -73,12 +73,12 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLim
     if (url.pathname !== MCP_PATH + "/connections") return false;
     if (!user) { json(res, 401, { error: "Login required" }); return true; }
     if (req.method === "GET") {
-      json(res, 200, { url: oauth?.resource ?? null, connections: store?.list(user.id) ?? [] }); return true;
+      json(res, 200, { url: oauth?.resource ?? null, connections: (await store?.list(user.id)) ?? [] }); return true;
     }
     if (req.method === "DELETE" && store) {
       const id = url.searchParams.get("id");
       if (!id) { json(res, 400, { error: "Connection ID required" }); return true; }
-      store.revoke(user.id, id); json(res, 200, { ok: true }); return true;
+      await store.revoke(user.id, id); json(res, 200, { ok: true }); return true;
     }
     json(res, 405, { error: "Method not allowed" }); return true;
   }

@@ -1,0 +1,18 @@
+{
+  "name": "health-roadmap",
+  "main": "server/cloudflare/worker.mjs",
+  "compatibility_date": "2026-08-04",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "MCP_PUBLIC_ORIGIN": "https://health-roadmap.plantcare-tami.workers.dev",
+    "FRONTEND_ORIGIN": "https://healthroadmap.vercel.app"
+  },
+  "d1_databases": [{
+    "binding": "HEALTH_DB",
+    "database_name": "health-roadmap-db",
+    "database_id": "814cd080-d854-4d35-8ef5-5df064227885",
+    "migrations_dir": "server/cloudflare/migrations"
+  }]
+}

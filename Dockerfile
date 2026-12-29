@@ -9,6 +9,7 @@ FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /app/server ./server
+COPY --from=build /app/src/shared ./src/shared
 COPY --from=build /app/dist ./dist
 COPY --from=build --chown=node:node /app/scripts ./scripts
 RUN mkdir -p /app/data /backups && chown -R node:node /app/data /backups

@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link2 } from "lucide-react";
 
 type Connection = { id: string; name: string; scope: string; refresh_expires: number };
 type Status = { url: string | null; connections: Connection[] };
 
-export function McpConnectionsPanel() {
-  const [expanded, setExpanded] = useState(false);
+export function McpConnectionsPanel({ standalone = false }: { standalone?: boolean }) {
+  const [expanded, setExpanded] = useState(standalone);
   const [status, setStatus] = useState<Status>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -23,11 +23,12 @@ export function McpConnectionsPanel() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Ошибка подключения."); }
     finally { setBusy(false); }
   }
+  useEffect(() => { if (standalone) void load(); }, [standalone]);
   return <div className="border-t border-border pt-2 text-xs">
-    <button type="button" aria-expanded={expanded} onClick={() => { setExpanded(!expanded); if (!expanded) void load(); }}
+    {!standalone && <button type="button" aria-expanded={expanded} onClick={() => { setExpanded(!expanded); if (!expanded) void load(); }}
       className="flex min-h-10 w-full items-center gap-2 text-left font-medium text-foreground">
       <Link2 size={14} /> Подключение ИИ (MCP)
-    </button>
+    </button>}
     {expanded && <div className="space-y-2">
       {busy && <p role="status">Загрузка…</p>}
       {message && <p role="status">{message}</p>}

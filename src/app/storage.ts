@@ -1,3 +1,4 @@
+import { validTracking } from "../shared/current-tracking.mjs";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 const DB_NAME = "life-maps";
@@ -67,6 +68,7 @@ const ALLOWED_KEYS = new Set([
   "ultrasoundRecords",
   "healthEvents",
   "healthMonitoring",
+  "currentTracking",
   "labResultEntries",
   "syncTombstones",
   "notificationSettings",
@@ -199,7 +201,7 @@ export async function deleteChildHealthRecords(childId: string): Promise<void> {
 }
 
 const VERSIONED_COLLECTION_KEYS = new Set([
-  "lifeEvents", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "labResultEntries", "calendarEvents",
+  "lifeEvents", "children", "familyEvents", "healthEvents", "healthMonitoring", "currentTracking", "vaccineRecords", "labResultEntries", "calendarEvents",
 ]);
 type RecordTombstones = Record<string, Record<string, { version: number; deletedAt: string }>>;
 
@@ -466,13 +468,14 @@ function validateRecordValue(key: string, value: unknown): void {
     return;
   }
 
-  const arrayKeys = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents", "ultrasoundRecords"]);
+  const arrayKeys = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "currentTracking", "vaccineRecords", "calendarEvents", "ultrasoundRecords"]);
   const isCustomLabTestsKey = key === "labCustomTests" || key.endsWith("LabCustomTests") || key.endsWith(":labCustomTests");
   const arrayKey = arrayKeys.has(key) || [...arrayKeys].some(name => key.endsWith(`:${name}`)) || isCustomLabTestsKey;
   if (arrayKey) {
     if (!Array.isArray(value) || !hasUniqueIds(value)) {
       throw new Error(`В списке ${key} обнаружены некорректные или повторяющиеся идентификаторы.`);
     }
+    if (key === "currentTracking" && !value.every(validTracking)) throw new Error("Повреждён журнал текущих наблюдений.");
     if (isCustomLabTestsKey && value.some(item => !isPlainRecord(item) ||
         typeof item.name !== "string" || !item.name.trim() || item.name.length > 100 ||
         typeof item.what !== "string" || item.what.length > 300 ||
