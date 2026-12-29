@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Download, LogIn, LogOut, RefreshCw, ShieldCheck, Upload } from "lucide-react";
+import { McpConnectionsPanel } from "./McpConnectionsPanel";
 import { exportBackup, importBackup, setStorageScope } from "./storage";
 import { activateAccountWorkspace, startAccountSync, type SyncView } from "./accountSync";
 
@@ -286,6 +287,7 @@ export function DataManagementPanel({
                     {syncState.pending && <p className="mt-1">Есть изменения, ожидающие отправки.</p>}
                     {workspaceConflicts.length > 0 && <p className="mt-1">Не объединены записи: {workspaceConflicts.slice(0, 3).join(", ")}</p>}
                   </div>
+                  <McpConnectionsPanel key={account.id} />
                   {changeLog.length > 0 && (
                     <div className="space-y-2">
                       <p className="text-xs font-semibold text-foreground">Журнал синхронизации</p>

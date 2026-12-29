@@ -2,23 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test("medical calendar creates, links, completes and persists planned events", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("button", { name: "Экспорт", exact: true })).toBeEnabled();
   await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("life-maps", 2);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const source = [{ id: "calendar-history-source", date: "2026-11-20", kind: "other", title: "Приём терапевта", description: "Осмотр", facility: "Клиника" }];
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction("app-records", "readwrite");
-      transaction.objectStore("app-records").put({ key: "guest::healthEvents", value: source, revision: 1 });
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
-    });
-    db.close();
-    const channel = new BroadcastChannel("life-maps:records");
-    channel.postMessage({ key: "healthEvents", scope: "guest", revision: 1, value: source });
-    channel.close();
+    const { writeRecord } = await import("/src/app/storage.ts");
+    await writeRecord("healthEvents", [{ id: "calendar-history-source", date: "2026-11-20", kind: "other", title: "Приём терапевта", description: "Осмотр", facility: "Клиника" }]);
   });
 
   await page.getByRole("button", { name: "Календарь" }).click();

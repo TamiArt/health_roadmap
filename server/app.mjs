@@ -1,14 +1,17 @@
 import { createServer } from "node:http";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { extname, resolve, sep } from "node:path";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { AppDatabase } from "./db.mjs";
 import { validateBackupPayload } from "./backup-validation.mjs";
 import {
-  createSessionToken, decryptPayload, encryptPayload, hashPassword, hashSessionToken,
+  createSessionToken, hashPassword, hashSessionToken,
   isValidEmail, normalizeEmail, parseEncryptionKey, verifyPassword,
 } from "./security.mjs";
+
+import { loadAccountData, saveAccountData, isOperationId } from "./account-data.mjs";
+import { createMcpRoutes } from "./mcp/routes.mjs";
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 105 * 1024 * 1024;
@@ -55,20 +58,16 @@ async function readJson(request) {
 }
 
 
-function changedLogicalKeys(previousRecords = {}, nextRecords = {}) {
-  const keys = new Set([...Object.keys(previousRecords), ...Object.keys(nextRecords)]);
-  const changed = [];
-  for (const key of keys) {
-    if (JSON.stringify(previousRecords[key]) === JSON.stringify(nextRecords[key])) continue;
-    changed.push(key.startsWith("childHealth:") ? "childHealth" : key);
-  }
-  return [...new Set(changed)].sort();
-}
-
 function createRateLimiter() {
   const attempts = new Map();
+  let nextCleanup = 0;
   return (key, limit, windowMs) => {
     const now = Date.now();
+    if (now >= nextCleanup) {
+      for (const [entry, attempt] of attempts) if (attempt.resetAt <= now) attempts.delete(entry);
+      nextCleanup = now + 60000;
+    }
+    if (!attempts.has(key) && attempts.size >= 10000) return true;
     const current = attempts.get(key);
     if (!current || current.resetAt <= now) {
       attempts.set(key, { count: 1, resetAt: now + windowMs });
@@ -128,9 +127,12 @@ export function createAppServer({
   databasePath = process.env.DATABASE_PATH ?? "./data/life-maps.sqlite",
   encryptionKey = parseEncryptionKey(process.env.DATA_ENCRYPTION_KEY),
   secureCookies = process.env.NODE_ENV === "production",
+  mcpPublicOrigin = process.env.MCP_PUBLIC_ORIGIN,
+  registrationRateLimit = 5,
 } = {}) {
   const database = new AppDatabase(databasePath);
   const rateLimited = createRateLimiter();
+  const mcp = createMcpRoutes({ database, encryptionKey, publicOrigin: mcpPublicOrigin, rateLimited });
 
   const server = createServer(async (request, response) => {
     const requestId = randomUUID();
@@ -149,6 +151,7 @@ export function createAppServer({
     const ip = request.socket.remoteAddress ?? "unknown";
     const authRoute = url.pathname.startsWith("/api/auth/");
     try {
+      if (await mcp.publicRoute(request, response, url)) return;
       if (method !== "GET" && method !== "HEAD" && url.pathname.startsWith("/api/")) {
         const origin = request.headers.origin;
         if (origin) {
@@ -183,7 +186,9 @@ export function createAppServer({
       const tokenHash = token ? hashSessionToken(token) : null;
       const user = tokenHash ? database.getSessionUser(tokenHash) : null;
 
-      if (authRoute && (method === "POST") && rateLimited(`${ip}:${url.pathname}`, url.pathname.endsWith("/register") ? 5 : 10, 15 * 60 * 1000)) {
+      if (await mcp.accountRoute(request, response, url, user)) return;
+
+      if (authRoute && (method === "POST") && rateLimited(`${ip}:${url.pathname}`, url.pathname.endsWith("/register") ? registrationRateLimit : 10, 15 * 60 * 1000)) {
         sendJson(response, 429, { error: "Слишком много попыток. Повторите позже." }, { "Retry-After": "900" });
         return;
       }
@@ -281,13 +286,8 @@ export function createAppServer({
           return;
         }
         if (method === "GET") {
-          const stored = database.getBackup(user.id);
-          if (!stored) {
-            sendJson(response, 200, { payload: null, revision: null, updatedAt: null });
-            return;
-          }
-          const payload = decryptPayload(stored, encryptionKey);
-          sendJson(response, 200, { payload, revision: stored.revision, updatedAt: stored.updated_at }, { ETag: `"${stored.revision}"` });
+          const data = loadAccountData(database, user.id, encryptionKey);
+          sendJson(response, 200, data, data.revision === null ? {} : { ETag: `"${data.revision}"` });
           return;
         }
         const body = await readJson(request);
@@ -295,7 +295,7 @@ export function createAppServer({
           sendJson(response, 400, { error: "Формат резервной копии не поддерживается." });
           return;
         }
-        if (typeof body.operationId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.operationId)) {
+        if (!isOperationId(body.operationId)) {
           sendJson(response, 400, { error: "Для синхронизации требуется корректный идентификатор операции." });
           return;
         }
@@ -303,15 +303,7 @@ export function createAppServer({
           sendJson(response, 400, { error: "Некорректная версия данных." });
           return;
         }
-        const serializedPayload = JSON.stringify(body.payload.records);
-        const requestHash = createHash("sha256").update(serializedPayload).digest("hex");
-        const previousStored = database.getBackup(user.id);
-        const previousPayload = previousStored ? decryptPayload(previousStored, encryptionKey) : null;
-        const changeSummary = changedLogicalKeys(previousPayload?.records, body.payload.records);
-        const encrypted = encryptPayload(body.payload, encryptionKey);
-        const recordCount = Object.values(body.payload.records).reduce((total, value) => total + (Array.isArray(value) ? value.length : 1), 0);
-        const saved = database.saveBackup(user.id, encrypted, body.expectedRevision, new Date().toISOString(),
-          body.operationId, requestHash, recordCount, changeSummary);
+        const saved = saveAccountData(database, user.id, encryptionKey, body.payload, body.expectedRevision, body.operationId);
         if (saved.conflict) {
           sendJson(response, 409, { error: saved.reason === "operation-id-reused"
             ? "Идентификатор операции уже использован для другого содержимого."
