@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Download, LogIn, LogOut, RefreshCw, ShieldCheck, Upload } from "lucide-react";
+import { SettingsSection } from "./SettingsSection";
 import { McpConnectionsPanel } from "./McpConnectionsPanel";
 import { exportBackup, importBackup, setStorageScope } from "./storage";
 import { activateAccountWorkspace, startAccountSync, type SyncView } from "./accountSync";
@@ -11,7 +12,7 @@ const CHANGE_LABELS: Record<string, string> = {
   lifeEvents: "Карта жизни", familyMembers: "Члены семьи", children: "Профили детей", familyEvents: "Семейные даты",
   vaccineStatuses: "Статусы вакцинации", vaccineRecords: "История вакцинации", adultToothData: "Стоматология",
   labUploads: "Документы анализов", labMeasurements: "Измерения анализов", healthEvents: "Медицинские события",
-  healthMonitoring: "Контрольные показатели", labResultEntries: "Результаты анализов", childHealth: "Данные детей",
+  currentTracking: "Текущие наблюдения", healthMonitoring: "Контрольные показатели", labResultEntries: "Результаты анализов", childHealth: "Данные детей",
   syncTombstones: "Удаления записей", notificationSettings: "Настройки уведомлений", calendarEvents: "Календарь и планы",
 };
 
@@ -28,9 +29,11 @@ async function readApiError(response: Response): Promise<string> {
 export function DataManagementPanel({
   storageReady,
   storageError,
+  inSettings = false,
 }: {
   storageReady: boolean;
   storageError: string | null;
+  inSettings?: boolean;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -228,6 +231,8 @@ export function DataManagementPanel({
       setStorageScope("guest");
       setAccount(null);
       setWorkspaceConflicts([]);
+      setAuthMode("login");
+      setPassword("");
       setAccountExpanded(false);
       showMessage("Вы вышли из аккаунта. Локальные данные этого браузера не удалены.", "success");
     } catch (error) {
@@ -237,11 +242,12 @@ export function DataManagementPanel({
     }
   }
 
-  return (
-    <section aria-label="Резервное копирование" aria-busy={busy} className="backup-panel pointer-events-none fixed z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2">
+  const panel = (
+    <section aria-label="Резервное копирование" aria-busy={busy} className={inSettings ? "space-y-3" : "backup-panel pointer-events-none fixed z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2"}>
       {!isOnline && <p role="status" aria-live="polite" className="pointer-events-auto max-w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-left text-xs text-amber-950 shadow sm:max-w-80">Нет подключения к интернету. Изменения продолжают сохраняться на этом устройстве; синхронизация возобновится автоматически после восстановления сети.</p>}
-      <div className="pointer-events-auto flex w-full flex-col gap-2 rounded-xl border border-border bg-card/95 p-2 shadow-lg backdrop-blur sm:w-auto">
-        <div className="flex items-center justify-center gap-2">
+      <div className={inSettings ? "space-y-4 rounded-xl border border-border bg-card p-4" : "pointer-events-auto flex w-full flex-col gap-2 rounded-xl border border-border bg-card/95 p-2 shadow-lg backdrop-blur sm:w-auto"}>
+        {inSettings && <h2 className="font-semibold">Резервное копирование</h2>}
+        <div className={inSettings ? "flex flex-wrap items-center gap-2" : "flex items-center justify-center gap-2"}>
           <button type="button" onClick={() => void handleExport()} disabled={busy || !storageReady || !!storageError}
             className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs text-foreground disabled:opacity-50 sm:flex-none">
             <Download size={13} /> Экспорт
@@ -254,13 +260,13 @@ export function DataManagementPanel({
         </div>
 
         <div className="border-t border-border pt-2">
-          <button type="button" onClick={() => setAccountExpanded(value => !value)} aria-expanded={accountExpanded}
+          {inSettings ? <h2 className="font-semibold">Аккаунт и синхронизация</h2> : <button type="button" onClick={() => setAccountExpanded(value => !value)} aria-expanded={accountExpanded}
             className="flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-2 text-xs font-medium text-foreground hover:bg-muted/60">
             <span className="flex items-center gap-2"><ShieldCheck size={14} /> Аккаунт и синхронизация</span>
             <span aria-hidden="true">{accountExpanded ? "−" : "+"}</span>
-          </button>
-          {accountExpanded && (
-            <div className="mt-2 w-[min(21rem,calc(100vw-3rem))] space-y-3 px-1 pb-1">
+          </button>}
+          {(inSettings || accountExpanded) && (
+            <div className={inSettings ? "mt-3 space-y-3" : "mt-2 w-[min(21rem,calc(100vw-3rem))] space-y-3 px-1 pb-1"}>
               {!serverAvailable && <p role="status" className="text-xs text-muted-foreground">Сервер аккаунтов пока недоступен. Локальное хранение и резервные копии продолжают работать.</p>}
               {account ? (
                 <>
@@ -287,7 +293,7 @@ export function DataManagementPanel({
                     {syncState.pending && <p className="mt-1">Есть изменения, ожидающие отправки.</p>}
                     {workspaceConflicts.length > 0 && <p className="mt-1">Не объединены записи: {workspaceConflicts.slice(0, 3).join(", ")}</p>}
                   </div>
-                  <McpConnectionsPanel key={account.id} />
+                  {!inSettings && <McpConnectionsPanel key={account.id} accountId={account.id} />}
                   {changeLog.length > 0 && (
                     <div className="space-y-2">
                       <p className="text-xs font-semibold text-foreground">Журнал синхронизации</p>
@@ -329,6 +335,7 @@ export function DataManagementPanel({
                 </>
               ) : (
                 <>
+                  {inSettings && <p className="text-sm text-muted-foreground">Вы не вошли в аккаунт. Войдите по электронной почте и паролю или зарегистрируйтесь.</p>}
                   <div className="flex rounded-lg bg-muted/60 p-1">
                     <button type="button" onClick={() => setAuthMode("login")} aria-pressed={authMode === "login"}
                       className={`min-h-9 flex-1 rounded-md px-2 text-xs ${authMode === "login" ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}>Вход</button>
@@ -374,4 +381,5 @@ export function DataManagementPanel({
       )}
     </section>
   );
+  return inSettings ? <SettingsSection accountId={account?.id ?? null}>{panel}</SettingsSection> : panel;
 }

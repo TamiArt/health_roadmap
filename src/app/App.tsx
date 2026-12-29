@@ -15,7 +15,6 @@ const CalendarSection = lazy(() => import("./CalendarSection").then(module => ({
 const AnalyticsSection = lazy(() => import("./AnalyticsSection").then(module => ({ default: module.AnalyticsSection })));
 
 const CurrentTrackingSection = lazy(() => import("./CurrentTrackingSection").then(module => ({ default: module.CurrentTrackingSection })));
-const SettingsSection = lazy(() => import("./SettingsSection").then(module => ({ default: module.SettingsSection })));
 
 function SectionFallback() {
   return <div role="status" aria-live="polite" aria-busy="true" className="p-8 text-sm text-muted-foreground">Загрузка раздела…</div>;
@@ -83,7 +82,7 @@ function AppContent() {
         className="order-first sm:order-last min-h-0 min-w-0 flex-1 overflow-y-auto pb-28 sm:pb-8 focus:outline-none"
         style={{ backgroundImage: "radial-gradient(circle, rgba(44,95,90,0.045) 1px, transparent 1px)", backgroundSize: "26px 26px" }}
       >
-        <DataManagementPanel storageReady={storageReady && childrenReady} storageError={storageError ?? childrenError} />
+        <DataManagementPanel storageReady={storageReady && childrenReady} storageError={storageError ?? childrenError} inSettings={section === "settings"} />
         <CalendarReminderService />
         {visitedSections.has("map") && (
           <motion.div hidden={section !== "map"} initial={false} animate={section === "map" ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }} transition={{ duration: 0.22 }}>
@@ -111,7 +110,6 @@ function AppContent() {
           </motion.div>
         )}
         {visitedSections.has("tracking") && <div hidden={section !== "tracking"}><Suspense fallback={<SectionFallback />}><CurrentTrackingSection /></Suspense></div>}
-        {visitedSections.has("settings") && <div hidden={section !== "settings"}><Suspense fallback={<SectionFallback />}><SettingsSection active={section === "settings"} /></Suspense></div>}
       </main>
     </div>
   );

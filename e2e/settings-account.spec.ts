@@ -1,0 +1,44 @@
+import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+
+test("guest can copy MCP address, register, sign out and sign in again within settings", async ({ page, context }) => {
+  const origin = "http://127.0.0.1:4173";
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Настройки", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Аккаунт и синхронизация" })).toBeVisible();
+  await expect(page.getByLabel("URL MCP")).toHaveValue(origin + "/api/mcp");
+  await page.getByRole("button", { name: "Копировать URL" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(origin + "/api/mcp");
+  const email = `settings-${randomUUID()}@example.test`, password = "settings-test-password";
+  await page.getByRole("button", { name: "Регистрация", exact: true }).click();
+  await page.getByLabel("Электронная почта").fill(email);
+  await page.locator('input[type=password]').fill(password);
+  await page.getByRole("button", { name: "Создать аккаунт" }).click();
+  await expect(page.getByText(email, { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Выйти", exact: true })).toBeVisible();
+  await expect(page.getByText("Нет активных подключений.")).toBeVisible();
+  await page.getByRole("button", { name: "Выйти", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Войти", exact: true })).toBeVisible();
+  await expect(page.getByLabel("URL MCP")).toHaveValue(origin + "/api/mcp");
+  await expect(page.getByText("Нет активных подключений.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Вход", exact: true }).click();
+  await page.getByLabel("Электронная почта").fill(email);
+  await page.locator('input[type=password]').fill(password);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page.getByText(email, { exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.reload();
+  await page.getByRole("button", { name: "Настройки", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Выйти", exact: true })).toBeVisible();
+  await expect(page.getByLabel("URL MCP")).toHaveValue(origin + "/api/mcp");
+});
+test("settings preserves mobile access to sign-in and MCP address", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Настройки", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Войти", exact: true })).toBeVisible();
+  await expect(page.getByLabel("URL MCP")).toHaveValue("http://127.0.0.1:4173/api/mcp");
+  await page.getByRole("button", { name: "Копировать URL" }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "Копировать URL" })).toBeInViewport();
+});
