@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { getStorageScope, setStorageScope, usePersistentState } from "./storage";
-import { activateAccountWorkspace } from "./accountSync";
+import { lazy, Suspense, useState } from "react";
+import { usePersistentState } from "./storage";
+import { AccountGate, type Account } from "./AccountGate";
 import { DataManagementPanel } from "./DataManagementPanel";
 import { motion } from "motion/react";
 import { VACCINES } from "./healthData";
@@ -21,30 +21,10 @@ function SectionFallback() {
 }
 
 export default function App() {
-  const [workspaceReady, setWorkspaceReady] = useState(false);
-  useEffect(() => {
-    let active = true;
-    fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" })
-      .then(async response => {
-        if (!response.ok) throw new Error("Account service unavailable");
-        return response.json() as Promise<{ user: { id: string } | null }>;
-      })
-      .then(async result => { if (!active) return; if (result.user) await activateAccountWorkspace(result.user.id, getStorageScope() === "guest"); else setStorageScope("guest"); })
-      .catch(() => {
-        // Retain the last authenticated workspace while offline.
-        if (active) setStorageScope(getStorageScope());
-      })
-      .finally(() => { if (active) setWorkspaceReady(true); });
-    return () => { active = false; };
-  }, []);
-  if (!workspaceReady) return <div role="status" aria-live="polite" aria-busy="true"
-    className="flex min-h-screen items-center justify-center bg-background p-8 text-sm text-muted-foreground">
-    Проверка локального пространства аккаунта…
-  </div>;
-  return <AppContent />;
+  return <AccountGate>{({ account, conflicts }) => <AppContent key={account.id} account={account} workspaceConflicts={conflicts} />}</AccountGate>;
 }
 
-function AppContent() {
+function AppContent({ account, workspaceConflicts }: { account: Account; workspaceConflicts: string[] }) {
   const [section, setSection] = useState<Section>("map");
   const [healthInitialTab, setHealthInitialTab] = useState<"roadmap" | "history" | "tests" | "monitoring">("roadmap");
   const [visitedSections, setVisitedSections] = useState<Set<Section>>(() => new Set(["map"]));
@@ -82,7 +62,7 @@ function AppContent() {
         className="order-first sm:order-last min-h-0 min-w-0 flex-1 overflow-y-auto pb-28 sm:pb-8 focus:outline-none"
         style={{ backgroundImage: "radial-gradient(circle, rgba(44,95,90,0.045) 1px, transparent 1px)", backgroundSize: "26px 26px" }}
       >
-        <DataManagementPanel storageReady={storageReady && childrenReady} storageError={storageError ?? childrenError} inSettings={section === "settings"} />
+        <DataManagementPanel account={account} workspaceConflicts={workspaceConflicts} storageReady={storageReady && childrenReady} storageError={storageError ?? childrenError} inSettings={section === "settings"} />
         <CalendarReminderService />
         {visitedSections.has("map") && (
           <motion.div hidden={section !== "map"} initial={false} animate={section === "map" ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }} transition={{ duration: 0.22 }}>

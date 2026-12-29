@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Download, LogIn, LogOut, RefreshCw, ShieldCheck, Upload } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { Download, LogOut, RefreshCw, ShieldCheck, Upload } from "lucide-react";
 import { SettingsSection } from "./SettingsSection";
 import { McpConnectionsPanel } from "./McpConnectionsPanel";
-import { exportBackup, importBackup, setStorageScope } from "./storage";
-import { activateAccountWorkspace, startAccountSync, type SyncView } from "./accountSync";
+import { exportBackup, importBackup, signalAccountLogout } from "./storage";
+import { startAccountSync, type SyncView } from "./accountSync";
 
-type Account = { id: string; email: string; createdAt: string };
-type AuthMode = "login" | "register";
+import { readApiError, type Account } from "./AccountGate";
 type SyncChange = { revision: number; operation_id: string; created_at: string; record_count: number; change_summary: string[] };
 const CHANGE_LABELS: Record<string, string> = {
   lifeEvents: "Карта жизни", familyMembers: "Члены семьи", children: "Профили детей", familyEvents: "Семейные даты",
@@ -16,21 +15,15 @@ const CHANGE_LABELS: Record<string, string> = {
   syncTombstones: "Удаления записей", notificationSettings: "Настройки уведомлений", calendarEvents: "Календарь и планы",
 };
 
-async function readApiError(response: Response): Promise<string> {
-  try {
-    const body = await response.json() as { error?: unknown };
-    if (typeof body.error === "string") return body.error;
-  } catch {
-    // The server may be unavailable or a development server may return HTML.
-  }
-  return `Ошибка запроса (${response.status}).`;
-}
-
 export function DataManagementPanel({
+  account,
+  workspaceConflicts,
   storageReady,
   storageError,
   inSettings = false,
 }: {
+  account: Account;
+  workspaceConflicts: string[];
   storageReady: boolean;
   storageError: string | null;
   inSettings?: boolean;
@@ -39,16 +32,10 @@ export function DataManagementPanel({
   const [message, setMessage] = useState<string | null>(null);
   const [messageType, setMessageType] = useState<"success" | "error" | null>(null);
   const [busy, setBusy] = useState(false);
-  const [account, setAccount] = useState<Account | null>(null);
-  const [authMode, setAuthMode] = useState<AuthMode>("login");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [syncState, setSyncState] = useState<SyncView>({ status: "syncing", updatedAt: null, pending: false, detail: "Ожидание подключения аккаунта…" });
-  const [workspaceConflicts, setWorkspaceConflicts] = useState<string[]>([]);
   const retrySync = useRef<(() => void) | null>(null);
   const resolveSync = useRef<((strategy: "local" | "remote") => Promise<void>) | null>(null);
   const [accountExpanded, setAccountExpanded] = useState(false);
-  const [serverAvailable, setServerAvailable] = useState(true);
   const [changeLog, setChangeLog] = useState<SyncChange[]>([]);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
 
@@ -64,66 +51,6 @@ export function DataManagementPanel({
 
   useEffect(() => {
     let active = true;
-    void fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" })
-      .then(async response => {
-        if (!response.ok) throw new Error(await readApiError(response));
-        return response.json() as Promise<{ user: Account | null }>;
-      })
-      .then(async result => {
-        if (!active) return;
-        setServerAvailable(true);
-        if (result.user) {
-          const activation = await activateAccountWorkspace(result.user.id);
-          if (!active) return;
-          setWorkspaceConflicts(activation.conflicts);
-          setAccount(result.user);
-          setAccountExpanded(true);
-        } else {
-          setStorageScope("guest");
-          setAccount(null);
-        }
-      })
-      .catch(() => {
-        if (active) setServerAvailable(false);
-      });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    const handleWorkspaceChange = (event: StorageEvent) => {
-      if (event.key !== "life-maps:active-storage-scope") return;
-      void fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" })
-        .then(async response => {
-          if (!response.ok) throw new Error(await readApiError(response));
-          return response.json() as Promise<{ user: Account | null }>;
-        })
-        .then(async result => {
-          if (!active) return;
-          if (result.user) {
-            const activation = await activateAccountWorkspace(result.user.id);
-            if (!active) return;
-            setWorkspaceConflicts(activation.conflicts);
-            setAccount(result.user);
-            setAccountExpanded(true);
-          } else {
-            setWorkspaceConflicts([]);
-            setAccount(null);
-            setAccountExpanded(false);
-          }
-        })
-        .catch(() => { if (active) setServerAvailable(false); });
-    };
-    window.addEventListener("storage", handleWorkspaceChange);
-    return () => {
-      active = false;
-      window.removeEventListener("storage", handleWorkspaceChange);
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    if (!account) { setChangeLog([]); return () => { active = false; }; }
     void fetch("/api/sync/changes?after=0", { credentials: "same-origin", cache: "no-store" })
       .then(async response => {
         if (!response.ok) throw new Error(await readApiError(response));
@@ -132,11 +59,11 @@ export function DataManagementPanel({
       .then(result => { if (active) setChangeLog(result.changes.slice(0, 20)); })
       .catch(() => { if (active) setChangeLog([]); });
     return () => { active = false; };
-  }, [account?.id, syncState.status, syncState.updatedAt]);
+  }, [account.id, syncState.status, syncState.updatedAt]);
 
   useEffect(() => {
-    if (!account || !storageReady || storageError || workspaceConflicts.length) return;
-    const controller = startAccountSync(account.id, setSyncState);
+    if (!storageReady || storageError || workspaceConflicts.length) return;
+    const controller = startAccountSync(account.id, setSyncState, () => window.location.reload());
     retrySync.current = controller.retry;
     resolveSync.current = controller.resolveConflict;
     return () => {
@@ -144,7 +71,7 @@ export function DataManagementPanel({
       retrySync.current = null;
       resolveSync.current = null;
     };
-  }, [account?.id, storageReady, storageError, workspaceConflicts.length]);
+  }, [account.id, storageReady, storageError, workspaceConflicts.length]);
 
   function showMessage(text: string, type: "success" | "error") {
     setMessage(text);
@@ -190,51 +117,13 @@ export function DataManagementPanel({
     }
   }
 
-  async function handleAuth(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setMessage(null);
-    try {
-      const response = await fetch(`/api/auth/${authMode}`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      if (!response.ok) throw new Error(await readApiError(response));
-      const result = await response.json() as { user: Account };
-      const activation = await activateAccountWorkspace(result.user.id, authMode === "register");
-      setWorkspaceConflicts(activation.conflicts);
-      setAccount(result.user);
-      setPassword("");
-      setServerAvailable(true);
-      setAccountExpanded(true);
-      if (activation.conflicts.length) {
-        showMessage("В локальных данных найдены совпадающие записи с разными изменениями. Оба набора сохранены; автоматическая синхронизация приостановлена.", "error");
-      } else {
-        showMessage(activation.guestDataMoved
-          ? "Локальные данные перенесены в пространство аккаунта. Автоматическая синхронизация запущена."
-          : "Вход выполнен. Автоматическая синхронизация запущена.", "success");
-      }
-    } catch (error) {
-      showMessage(error instanceof Error ? error.message : "Не удалось выполнить вход.", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleLogout() {
     setBusy(true);
     try {
       const response = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
       if (!response.ok) throw new Error(await readApiError(response));
-      setStorageScope("guest");
-      setAccount(null);
-      setWorkspaceConflicts([]);
-      setAuthMode("login");
-      setPassword("");
-      setAccountExpanded(false);
-      showMessage("Вы вышли из аккаунта. Локальные данные этого браузера не удалены.", "success");
+      signalAccountLogout();
+      window.location.reload();
     } catch (error) {
       showMessage(error instanceof Error ? error.message : "Не удалось выйти из аккаунта.", "error");
     } finally {
@@ -267,9 +156,6 @@ export function DataManagementPanel({
           </button>}
           {(inSettings || accountExpanded) && (
             <div className={inSettings ? "mt-3 space-y-3" : "mt-2 w-[min(21rem,calc(100vw-3rem))] space-y-3 px-1 pb-1"}>
-              {!serverAvailable && <p role="status" className="text-xs text-muted-foreground">Сервер аккаунтов пока недоступен. Локальное хранение и резервные копии продолжают работать.</p>}
-              {account ? (
-                <>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-foreground">Выполнен вход</p>
@@ -332,36 +218,6 @@ export function DataManagementPanel({
                     className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-xs text-foreground disabled:opacity-50">
                     <RefreshCw size={13} /> Синхронизировать сейчас
                   </button>
-                </>
-              ) : (
-                <>
-                  {inSettings && <p className="text-sm text-muted-foreground">Вы не вошли в аккаунт. Войдите по электронной почте и паролю или зарегистрируйтесь.</p>}
-                  <div className="flex rounded-lg bg-muted/60 p-1">
-                    <button type="button" onClick={() => setAuthMode("login")} aria-pressed={authMode === "login"}
-                      className={`min-h-9 flex-1 rounded-md px-2 text-xs ${authMode === "login" ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}>Вход</button>
-                    <button type="button" onClick={() => setAuthMode("register")} aria-pressed={authMode === "register"}
-                      className={`min-h-9 flex-1 rounded-md px-2 text-xs ${authMode === "register" ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}>Регистрация</button>
-                  </div>
-                  <form onSubmit={handleAuth} className="space-y-2">
-                    <label className="block space-y-1 text-xs text-muted-foreground">
-                      <span>Электронная почта</span>
-                      <input type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)}
-                        className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary" />
-                    </label>
-                    <label className="block space-y-1 text-xs text-muted-foreground">
-                      <span>Пароль {authMode === "register" ? "(не менее 12 символов)" : ""}</span>
-                      <input type="password" autoComplete={authMode === "register" ? "new-password" : "current-password"} required minLength={authMode === "register" ? 12 : 1} maxLength={256}
-                        value={password} onChange={event => setPassword(event.target.value)}
-                        className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary" />
-                    </label>
-                    <button type="submit" disabled={busy}
-                      className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50">
-                      <LogIn size={13} /> {authMode === "register" ? "Создать аккаунт" : "Войти"}
-                    </button>
-                  </form>
-                  {authMode === "register" && <p className="text-[11px] leading-relaxed text-muted-foreground">Подтверждение почты и восстановление пароля потребуют настройки SMTP-сервера. Пока аккаунт создаётся без письма подтверждения.</p>}
-                </>
-              )}
             </div>
           )}
         </div>
@@ -376,10 +232,10 @@ export function DataManagementPanel({
         </p>
       ) : (
         <p role="status" aria-live="polite" className="pointer-events-none hidden max-w-72 rounded-lg bg-card/95 px-3 py-1.5 text-right text-[10px] text-muted-foreground shadow sm:block">
-          {storageReady ? (account ? syncState.detail : "Данные хранятся только в этом браузере.") : "Подключение локальной базы…"}
+          {storageReady ? syncState.detail : "Подключение локальной базы…"}
         </p>
       )}
     </section>
   );
-  return inSettings ? <SettingsSection accountId={account?.id ?? null}>{panel}</SettingsSection> : panel;
+  return inSettings ? <SettingsSection accountId={account.id}>{panel}</SettingsSection> : panel;
 }

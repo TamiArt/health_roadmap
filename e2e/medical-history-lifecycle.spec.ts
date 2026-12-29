@@ -1,7 +1,8 @@
+import { openLocalWorkspace } from "./local-workspace";
 import { expect, test } from "@playwright/test";
 
 test("catalog lab measurements and uploaded reports support edit, replacement and confirmed delete", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Анализы", exact: true }).click();
   await page.getByRole("button", { name: "Базовые — при рождении" }).click();
@@ -40,7 +41,7 @@ test("catalog lab measurements and uploaded reports support edit, replacement an
 });
 
 test("dental records can be edited and safely deleted", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Стоматолог", exact: true }).click();
   await page.locator('button[title="Зуб 11 — верхний правый резец"]').click();
@@ -53,7 +54,7 @@ test("dental records can be edited and safely deleted", async ({ page }) => {
 });
 
 test("vaccination history remains isolated to the selected child profile", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
   for (const name of ["Вакцинационный профиль A", "Вакцинационный профиль B"]) {
@@ -81,13 +82,13 @@ test("vaccination history remains isolated to the selected child profile", async
     });
     const store = db.transaction("app-records", "readonly").objectStore("app-records");
     const children = await new Promise<any>((resolve, reject) => {
-      const request = store.get("guest::children");
+      const request = store.get((localStorage.getItem("life-maps:active-storage-scope") + "::children"));
       request.onsuccess = () => resolve(request.result?.value ?? []);
       request.onerror = () => reject(request.error);
     });
     const child = children.find((item: any) => item.name === "Вакцинационный профиль A");
     const records = await new Promise<any>((resolve, reject) => {
-      const request = store.get("guest::childHealth:" + child.id + ":vaccineRecords");
+      const request = store.get((localStorage.getItem("life-maps:active-storage-scope") + "::childHealth:") + child.id + ":vaccineRecords");
       request.onsuccess = () => resolve(request.result?.value ?? []);
       request.onerror = () => reject(request.error);
     });
@@ -109,7 +110,7 @@ test("vaccination history remains isolated to the selected child profile", async
 });
 
 test("medical events support create, edit, search and confirmed delete", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "События", exact: true }).click();
   await page.getByRole("button", { name: "Добавить", exact: true }).click();
@@ -136,7 +137,7 @@ test("medical events support create, edit, search and confirmed delete", async (
 });
 
 test("lab result entries support edit, multiple documents, replacement and deletion", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "История", exact: true }).click();
   const resultsPanel = page.locator('section[aria-label="Подробные результаты анализов"]:visible');
@@ -201,7 +202,7 @@ test("lab result entries support edit, multiple documents, replacement and delet
 });
 
 test("vaccination history supports create, edit, document management and delete", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Прививки", exact: true }).click();
   await page.getByRole("button", { name: "Добавить запись" }).click();
@@ -234,7 +235,7 @@ test("vaccination history supports create, edit, document management and delete"
 });
 
 test("monitoring items and their manual readings support create, edit and delete", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "На контроле", exact: true }).click();
   await page.getByRole("button", { name: "Добавить", exact: true }).click();
@@ -269,7 +270,7 @@ test("monitoring items and their manual readings support create, edit and delete
 });
 
 test("unified medical history searches, filters and sorts adult records without mixing child data", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "События", exact: true }).click();
   await page.getByRole("button", { name: "Добавить", exact: true }).click();
@@ -293,7 +294,7 @@ test("unified medical history searches, filters and sorts adult records without 
 });
 
 test("unified timeline filters by child profile and opens the exact child source", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья", exact: true }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить ребёнка" }).click();

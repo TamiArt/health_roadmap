@@ -17,18 +17,23 @@ function readPersistedScope(): string {
   } catch { return "guest"; }
 }
 let activeStorageScope = readPersistedScope();
-export function getStorageScope(): string {
-  try {
-    const value = localStorage.getItem(ACTIVE_SCOPE_KEY);
-    if (value && /^[a-zA-Z0-9_-]{1,128}$/.test(value)) activeStorageScope = value;
-  } catch { /* Use the in-memory scope. */ }
-  return activeStorageScope;
+// The workspace is pinned to the verified session in this document. A shared
+// localStorage change is a session-change signal, not permission to read another account.
+export function getStorageScope(): string { return activeStorageScope; }
+export function isStorageScopeCurrent(scope: string): boolean {
+  if (activeStorageScope !== scope) return false;
+  try { return localStorage.getItem(ACTIVE_SCOPE_KEY) === scope; }
+  catch { return true; }
+}
+export function signalAccountLogout(): void {
+  try { localStorage.setItem(ACTIVE_SCOPE_KEY, "guest"); } catch { /* Reload still verifies the session. */ }
 }
 export function setStorageScope(scope: string): void {
   if (!/^(guest|[a-zA-Z0-9_-]{1,128})$/.test(scope)) throw new Error("Некорректный идентификатор локального пространства.");
-  if (activeStorageScope === scope) return;
+  const changed = activeStorageScope !== scope;
   activeStorageScope = scope;
   try { localStorage.setItem(ACTIVE_SCOPE_KEY, scope); } catch { /* IndexedDB remains authoritative. */ }
+  if (!changed) return;
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(SCOPE_EVENT, { detail: scope }));
   if (typeof BroadcastChannel !== "undefined") {
     const channel = new BroadcastChannel("life-maps:workspace");
@@ -728,10 +733,8 @@ export function usePersistentState<T>(
   useEffect(() => {
     const updateScope = () => { setReady(false); setScope(getStorageScope()); };
     window.addEventListener(SCOPE_EVENT, updateScope);
-    window.addEventListener("storage", updateScope);
     return () => {
       window.removeEventListener(SCOPE_EVENT, updateScope);
-      window.removeEventListener("storage", updateScope);
     };
   }, []);
 

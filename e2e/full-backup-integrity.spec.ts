@@ -1,7 +1,8 @@
+import { openLocalWorkspace } from "./local-workspace";
 import { expect, test } from "@playwright/test";
 
 test("complete local backup round-trip preserves adult, family, child and file data", async ({ page, browser }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("life-maps", 2);
@@ -59,7 +60,7 @@ test("complete local backup round-trip preserves adult, family, child and file d
   try {
     const restoredPage = await context.newPage();
     restoredPage.on("dialog", dialog => dialog.accept());
-    await restoredPage.goto("/");
+    await openLocalWorkspace(restoredPage);
     await restoredPage.locator('input[type="file"]').setInputFiles(path!);
     await expect(restoredPage.locator("#backup-status")).toContainText("Данные восстановлены");
 

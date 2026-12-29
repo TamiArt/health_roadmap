@@ -1,7 +1,8 @@
+import { openLocalWorkspace } from "./local-workspace";
 import { expect, test } from "@playwright/test";
 
 test("medical calendar creates, links, completes and persists planned events", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await expect(page.getByRole("button", { name: "Экспорт", exact: true })).toBeEnabled();
   await page.evaluate(async () => {
     const { writeRecord } = await import("/src/app/storage.ts");
@@ -37,7 +38,7 @@ test("medical calendar creates, links, completes and persists planned events", a
 });
 
 test("treatment courses keep their end date and can be edited or deleted", async ({ page }) => {
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Календарь" }).click();
   await page.getByRole("button", { name: "Добавить событие" }).click();
   await page.getByLabel("Тип события").selectOption("treatment");
@@ -62,7 +63,7 @@ test("treatment courses keep their end date and can be edited or deleted", async
 
 test("calendar plans stay isolated between adult and child profiles", async ({ page }) => {
   const childName = `Профиль календаря ${Date.now()}`;
-  await page.goto("/");
+  await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Семья" }).click();
   await page.getByRole("button", { name: "Изменить" }).click();
   await page.getByRole("button", { name: "Добавить ребёнка" }).click();

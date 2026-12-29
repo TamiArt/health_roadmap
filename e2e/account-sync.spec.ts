@@ -1,3 +1,4 @@
+import { openAccountPanel } from "./local-workspace";
 import { expect, test, type Page } from "@playwright/test";
 
 async function addLifeEvent(page: Page, title: string) {
@@ -26,12 +27,12 @@ test("automatically syncs records and attachments across devices and retries que
   const secondEvent = `Изменение второго устройства ${unique}`;
 
   await page.goto("/");
-  await addLifeEvent(page, firstEvent);
-  await page.getByRole("button", { name: "Аккаунт и синхронизация" }).click();
   await page.getByRole("button", { name: "Регистрация", exact: true }).click();
   await page.getByLabel("Электронная почта").fill(email);
   await page.getByLabel(/Пароль/).fill(password);
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
+  await openAccountPanel(page);
+  await addLifeEvent(page, firstEvent);
   await expect.poll(async () => page.locator('[aria-label="Резервное копирование"]').innerText(), { timeout: 20000 }).toContain("Синхронизировано");
 
   const ownerId = await accountId(page);
@@ -67,10 +68,10 @@ test("automatically syncs records and attachments across devices and retries que
   try {
     const secondPage = await secondContext.newPage();
     await secondPage.goto("/");
-    await secondPage.getByRole("button", { name: "Аккаунт и синхронизация" }).click();
     await secondPage.getByLabel("Электронная почта").fill(email);
     await secondPage.getByLabel(/Пароль/).fill(password);
     await secondPage.getByRole("button", { name: "Войти", exact: true }).click();
+    await openAccountPanel(secondPage);
 
     // Login triggers an automatic pull; no manual restore action is available or needed.
     await expect(secondPage.getByText("Синхронизировано", { exact: true })).toBeVisible({ timeout: 20000 });
@@ -113,29 +114,29 @@ test("keeps two accounts in separate local workspaces in the same browser profil
   const privateEvent = `Только первый аккаунт ${unique}`;
 
   await page.goto("/");
-  await addLifeEvent(page, privateEvent);
-  await page.getByRole("button", { name: "Аккаунт и синхронизация" }).click();
   await page.getByRole("button", { name: "Регистрация", exact: true }).click();
   await page.getByLabel("Электронная почта").fill(firstEmail);
   await page.getByLabel(/Пароль/).fill(password);
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
+  await openAccountPanel(page);
+  await addLifeEvent(page, privateEvent);
   await expect(page.getByText("Синхронизировано", { exact: true })).toBeVisible({ timeout: 20000 });
 
   await page.getByRole("button", { name: "Выйти" }).click();
-  await page.getByRole("button", { name: "Аккаунт и синхронизация" }).click();
   await page.getByRole("button", { name: "Регистрация", exact: true }).click();
   await page.getByLabel("Электронная почта").fill(secondEmail);
   await page.getByLabel(/Пароль/).fill(password);
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
+  await openAccountPanel(page);
   await expect(page.getByText("Синхронизировано", { exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole("button", { name: /^Все события/ }).click();
   await expect(page.getByText(privateEvent, { exact: true })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Выйти" }).click();
-  await page.getByRole("button", { name: "Аккаунт и синхронизация" }).click();
   await page.getByLabel("Электронная почта").fill(firstEmail);
   await page.getByLabel(/Пароль/).fill(password);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await openAccountPanel(page);
   await expect(page.getByText("Синхронизировано", { exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole("button", { name: /^Все события/ }).click();
   await expect(page.getByText(privateEvent, { exact: true })).toBeVisible();
