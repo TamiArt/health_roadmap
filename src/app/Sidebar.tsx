@@ -1,4 +1,4 @@
-import { BarChart2, CalendarDays, Heart, Map, Users } from "lucide-react";
+import { BarChart2, CalendarDays, Heart, Map, Users, Activity, Settings } from "lucide-react";
 import type { Section } from "./data";
 
 const NAV_ITEMS = [
@@ -6,7 +6,9 @@ const NAV_ITEMS = [
   { id: "health", label: "Здоровье", mobileLabel: "Здоровье", Icon: Heart },
   { id: "family", label: "Семья", mobileLabel: "Семья", Icon: Users },
   { id: "calendar", label: "Календарь", mobileLabel: "Календарь", Icon: CalendarDays },
+  { id: "tracking", label: "Отслеживаю сейчас", mobileLabel: "Сейчас", Icon: Activity },
   { id: "analytics", label: "Аналитика", mobileLabel: "Аналитика", Icon: BarChart2 },
+  { id: "settings", label: "Настройки", mobileLabel: "Настройки", Icon: Settings },
 ] as const;
 
 export function Sidebar({ active, onSelect }: { active: Section; onSelect: (section: Section) => void }) {

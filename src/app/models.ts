@@ -1,5 +1,5 @@
 /** Shared domain types used by feature modules and data fixtures. */
-export type Section = "map" | "health" | "family" | "calendar" | "analytics";
+export type Section = "map" | "health" | "family" | "calendar" | "analytics" | "tracking" | "settings";
 export type Category = "personal" | "education" | "career" | "travel" | "health" | "family" | "achievement";
 export type VaccineStatus = "done" | "due" | "overdue" | "not_applicable";
 export type ToothStatus = "healthy" | "caries" | "filled" | "crown" | "implant" | "extracted" | "treatment";

@@ -1,12 +1,13 @@
+import { validTracking } from "../src/shared/current-tracking.mjs";
 const ALLOWED_KEYS = new Set([
   "lifeEvents", "familyMembers", "children", "familyEvents", "vaccineStatuses", "vaccineRecords",
   "adultToothData", "labUploads", "labMeasurements", "labCustomTests",
   "gynecologyLabUploads", "gynecologyLabMeasurements", "gynecologyLabCustomTests",
   "urologyLabUploads", "urologyLabMeasurements", "urologyLabCustomTests", "ultrasoundRecords",
-  "healthEvents", "healthMonitoring", "labResultEntries", "syncTombstones", "notificationSettings", "calendarEvents",
+  "healthEvents", "healthMonitoring", "currentTracking", "labResultEntries", "syncTombstones", "notificationSettings", "calendarEvents",
 ]);
 const CHILD_KEY = /^childHealth:([a-zA-Z0-9_-]+):(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|ultrasoundRecords|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/;
-const ARRAY_KEYS = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "vaccineRecords", "calendarEvents", "labCustomTests", "gynecologyLabCustomTests", "urologyLabCustomTests", "ultrasoundRecords"]);
+const ARRAY_KEYS = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "currentTracking", "vaccineRecords", "calendarEvents", "labCustomTests", "gynecologyLabCustomTests", "urologyLabCustomTests", "ultrasoundRecords"]);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isRecord(value) {
@@ -65,6 +66,7 @@ function validateRecord(key, value) {
           typeof file.name === "string" && file.name.length <= 255 &&
           isEncodedBlob(file.blob) && file.blob.mimeType === file.mimeType));
     }
+    if (baseKey === "currentTracking") return value.every(validTracking);
     if (baseKey === "healthEvents" && value.some(item => !validDate(item.date))) return false;
     if (baseKey === "vaccineRecords") {
       return value.every(record => {

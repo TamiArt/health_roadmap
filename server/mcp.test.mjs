@@ -71,7 +71,7 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
     return response.isError ? response : JSON.parse(response.content[0].text);
   };
   assert.equal((await rpc("initialize", { protocolVersion: "2025-06-18" })).protocolVersion, "2025-06-18");
-  assert.equal((await rpc("tools/list", {})).tools.length, 6);
+  assert.equal((await rpc("tools/list", {})).tools.length, 7);
   assert.deepEqual((await call("list_profiles", {})).profiles.map(p => p.id), ["adult", "child-a"]);
   assert.deepEqual((await call("list_health_records", { profile: "adult", collection: "healthEvents" })).records.map(r => r.id), ["existing"]);
   assert.equal((await call("list_health_records", { profile: "other-child", collection: "healthEvents" })).isError, true);
@@ -98,6 +98,17 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
   const webWrite = await send("/api/data", { payload: { ...account.payload, records: { ...account.payload.records, healthEvents: [...account.payload.records.healthEvents, { id: "from-app", date: "2026-12-28", title: "From app", description: "", kind: "other" }] } }, expectedRevision: 3, operationId: randomUUID() }, { Cookie: alice }, "PUT");
   assert.equal(webWrite.status, 200);
   assert.ok((await call("list_health_records", { profile: "adult", collection: "healthEvents" })).records.some(r => r.id === "from-app"));
+  const trackArgs = { profile: "adult", operationId: randomUUID(), date: "2026-12-29", time: "08:15", medication: { name: "Test medicine" } };
+  const tracked = await call("append_current_tracking", trackArgs);
+  assert.equal(tracked.revision, 5);
+  assert.equal((await call("append_current_tracking", trackArgs)).duplicate, true);
+  assert.equal((await call("append_current_tracking", { profile: "adult", operationId: randomUUID(), date: "2026-12-29", time: "08:15" })).isError, true);
+  const trackAccount = await (await request("/api/data", { headers: { Cookie: alice } })).json();
+  assert.equal(trackAccount.payload.records.currentTracking[0].medication.name, "Test medicine");
+  assert.equal((await call("list_health_records", { profile: "adult", collection: "currentTracking" })).records.length, 1);
+  const trackWeb = await send("/api/data", { payload: { ...trackAccount.payload, records: { ...trackAccount.payload.records, currentTracking: [...trackAccount.payload.records.currentTracking, { id: "web-track", date: "2026-12-29", time: "08:30", temperature: 36.6 }] } }, expectedRevision: 5, operationId: randomUUID() }, { Cookie: alice }, "PUT");
+  assert.equal(trackWeb.status, 200);
+  assert.equal((await call("list_health_records", { profile: "adult", collection: "currentTracking" })).records[1].temperature, 36.6);
   const readonly = await authorize("health:read");
   assert.equal((await rpc("tools/list", {}, readonly.access_token)).tools.length, 3);
   assert.equal((await call("append_lab_result", { ...args, operationId: randomUUID() }, readonly.access_token)).isError, true);

@@ -51,4 +51,15 @@ test("MCP OAuth writes appear in the application and app changes are readable vi
   await page.getByLabel("Название события").fill("Запись из приложения");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect.poll(async () => (await call("list_health_records", { profile: "adult", collection: "healthEvents" })).records.map((row: { title: string }) => row.title), { timeout: 20_000 }).toContain("Запись из приложения");
+  await page.getByRole("button", { name: "Отслеживаю сейчас" }).click();
+  await call("append_current_tracking", { profile: "adult", operationId: randomUUID(), date: "2026-12-28", time: "09:00", temperature: 36.7 });
+  await page.getByRole("button", { name: "Всё время" }).click();
+  await expect(page.getByText("Температура: 36.7 °C")).toBeVisible({ timeout: 20_000 });
+  const form = page.locator("#tracking-form");
+  await form.getByLabel("Дата").fill("2026-12-28");
+  await form.getByLabel("Время", { exact: true }).fill("10:00");
+  await form.getByLabel("Сахар", { exact: true }).fill("5,4");
+  await form.getByRole("button", { name: "Добавить запись" }).click();
+  await expect.poll(async () => (await call("list_health_records", { profile: "adult", collection: "currentTracking" })).records.some((row: { glucose?: { value: number } }) => row.glucose?.value === 5.4), { timeout: 20_000 }).toBe(true);
+
 });
