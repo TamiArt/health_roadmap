@@ -68,4 +68,11 @@ test("Worker Fetch adapter checks readiness, origin and authentication", async t
   const cookie = response.headers.get("set-cookie").split(";")[0];
   assert.equal((await call("/api/auth/me", { headers: { Cookie: cookie } })).status, 200);
   assert.equal((await (await call("/api/mcp/connections", { headers: { Cookie: cookie } })).json()).url, origin + "/api/mcp");
+  assert.equal((await call("/api/auth/logout", { method: "POST", headers: { Cookie: cookie, Origin: env.FRONTEND_ORIGIN } })).status, 200);
+  assert.equal((await (await call("/api/auth/me", { headers: { Cookie: cookie } })).json()).user, null);
+  const login = (password) => call("/api/auth/login", { method: "POST", headers: { Origin: env.FRONTEND_ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ email: "worker@example.invalid", password }) });
+  assert.equal((await login("wrong-password")).status, 401);
+  const signedIn = await login("test-password-123");
+  assert.equal(signedIn.status, 200);
+  assert.match(signedIn.headers.get("set-cookie"), /__Host-life_maps_session=.*Secure/);
 });
