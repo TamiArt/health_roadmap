@@ -21,6 +21,7 @@
 - Причина HTTP 403 Origin rejected: HTML consent с Referrer-Policy no-referrer может отправлять Origin null; Chromium также блокирует 303 на внешний callback при CSP form-action self. Исправление: same-origin для формы, фиксированный POST action, CSP разрешает только свой origin и проверенный зарегистрированный callback origin; 303 остаётся no-referrer.
 - GET публичного discovery/consent доступен из внешнего клиента, но POST consent требует точного Origin; чужой/null/отсутствующий Origin для consent запрещён. MCP transport, PKCE, одноразовое согласие, scopes и отзыв не ослаблены.
 - Проверки: API-тесты и реальный браузерный сценарий входа → consent → callback → PKCE token → tools/list; MCP ↔ UI. Деплой только целевого Worker health-roadmap, неизменные D1 UUID/секрет. Полный CI и реальное подключение ChatGPT — отдельные gates.
+- Результат: 103 frontend, 31 server, 4 ops; TypeScript, structure, build; 2 целевых E2E прошли. Worker обновлён из ветки (deployment `d91f5602e3474c6bb308c54df1f696f1`); production Worker/Vercel ready 200, внешний consent GET 200, чужой/null POST 403, same-origin POST 303, token 200, tools/list 200, revoke 200/401. Синтетический аккаунт и DCR-клиент удалены только из целевой D1. Реальное подключение ChatGPT требует повторной авторизации владельцем.
 
 ## Исторический рабочий статус на 2026-12-29 — обязательная авторизация
 
