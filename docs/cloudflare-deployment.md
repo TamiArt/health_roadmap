@@ -34,3 +34,7 @@
 ## Исправление браузерной OAuth-авторизации 29.12.2026
 
 Worker `health-roadmap` обновлён из ветки `fix/mcp-oauth-origin-2026-12-29` (deployment `d91f5602e3474c6bb308c54df1f696f1`); исходный D1 UUID, настройки и секрет сохранены. Реальная проверка readiness, внешнего consent GET, блокировки чужого/null Origin в POST, корректного 303, PKCE, tools/list и отзыва прошла. Синтетические записи удалены. Слияние main и проверка подключения в реальном ChatGPT-клиенте остаются отдельными шагами.
+
+## 30.12.2026 — исправление MCP и синхронизации
+
+Worker `health-roadmap` — version `f5ec7e1a-cb92-4a7b-9d4c-dabfd9050a46`, 100% traffic, code commit `9f64f25` ветки `fix/mcp-sync-compatibility-2026-12-30`. D1 UUID и секрет шифрования сохранены; миграций нет. Live: readiness 200, /mcp discovery, ChatGPT CORS preflight 204, legacy /api/mcp 401 без токена, Vercel PUT чек-листа 200 и GET без потерь, некорректный снимок 400, OAuth DCR/consent/PKCE, tools/list, запись наблюдения из MCP → чтение через Vercel, отзыв → 401. Синтетический аккаунт/клиент удалены; реальные данные не проверялись. Изменённый UI синхронизации и toast поступят на Vercel после merge владельцем; реальное подключение ChatGPT — отдельная приёмка.
