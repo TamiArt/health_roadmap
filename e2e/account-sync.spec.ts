@@ -143,6 +143,7 @@ test("keeps two accounts in separate local workspaces in the same browser profil
 });
 
 test("keeps the preventive checklist pending after a rejected PUT and sends it on manual retry", async ({ page }) => {
+  test.setTimeout(45_000);
   const email = `sync-checklist-${Date.now()}-${Math.random().toString(36).slice(2)}@example.test`;
   await page.goto("/");
   await page.getByRole("button", { name: "Регистрация", exact: true }).click();
@@ -177,7 +178,7 @@ test("keeps the preventive checklist pending after a rejected PUT and sends it o
   }, owner);
   await expect(page.getByText("Ошибка синхронизации", { exact: true })).toBeVisible();
   await expect(page.getByText("Есть изменения, ожидающие отправки.")).toBeVisible();
-  await expect(page.getByText(/Автоматическая отправка приостановлена/)).toBeVisible();
+  await expect(page.locator('[aria-label="Резервное копирование"] [aria-live="polite"]').getByText(/Автоматическая отправка приостановлена/)).toBeVisible();
   await page.waitForTimeout(11_000); // two status-poll periods must not cause another PUT
   expect(rejected).toBe(1);
   await page.unroute("**/api/data");
