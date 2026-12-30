@@ -12,7 +12,7 @@ const invalid = (res, error = "invalid_request", status = 400) => json(res, stat
 const validRedirect = value => {
   try {
     const url = new URL(value);
-    return !url.hash && !url.username && !url.password && (url.protocol === "https:" ||
+    return !url.hash && !url.username && !url.password && /^[a-z0-9._:\[\]-]+$/i.test(url.host) && (url.protocol === "https:" ||
       (url.protocol === "http:" && ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname)));
   } catch { return false; }
 };
@@ -27,7 +27,7 @@ export function createOAuth({ database, store, origin, rateLimited }) {
   async function authorization(params) {
     const client = typeof params.client_id === "string" && await store.client(params.client_id);
     const scope = params.scope ?? scopes.join(" ");
-    if (!client || !client.redirects.includes(params.redirect_uri) || params.response_type !== "code" ||
+    if (!client || !client.redirects.includes(params.redirect_uri) || !validRedirect(params.redirect_uri) || params.response_type !== "code" ||
         typeof params.code_challenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(params.code_challenge) ||
         params.code_challenge_method !== "S256" || (params.resource && params.resource !== resource) ||
         typeof scope !== "string" || !scope.split(" ").includes("health:read") ||
@@ -71,9 +71,14 @@ export function createOAuth({ database, store, origin, rateLimited }) {
       if (!auth) { invalid(res); return true; }
       const nonce = createSessionToken(), serialized = JSON.stringify(params);
       await store.consent(proof(nonce + serialized), Date.now() + 10 * 60000);
+      // no-referrer on an HTML form makes Chromium send Origin: null.
+      // same-origin keeps the verified Origin on POST and suppresses cross-site referrers.
+      // Chromium also checks form-action against the 303 redirect target.
+      // Allow only this validated, registered callback origin, never a wildcard.
+      const callbackOrigin = new URL(params.redirect_uri).origin;
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
-        "Content-Security-Policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'", "Referrer-Policy": "no-referrer" });
-      res.end(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Доступ к Life Maps</title><style>body{font:16px system-ui;max-width:35rem;margin:2rem auto;padding:1rem}label{display:block;margin:1rem 0}input:not([type=checkbox]),button{box-sizing:border-box;width:100%;padding:.7rem;font:inherit}</style><h1>Подключить ИИ к Life Maps</h1><p>Клиент: <strong>${escapeHtml(auth.client.name)}</strong> (${escapeHtml(new URL(params.redirect_uri).host)})</p><p>Разрешения: чтение медицинских записей всех профилей аккаунта${auth.scope.includes("health:write") ? " и добавление записей" : ""}. Данные будут передаваться выбранному ИИ-сервису.</p><form method="post"><input type="hidden" name="nonce" value="${nonce}"><input type="hidden" name="request" value="${escapeHtml(serialized)}"><label>Электронная почта<input type="email" name="email" autocomplete="username" required maxlength="254"></label><label>Пароль<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><label><input type="checkbox" name="consent" value="yes" required> Я разрешаю доступ указанному клиенту.</label><button>Разрешить доступ</button></form><p>Отказ: закройте страницу. Отозвать доступ можно в аккаунте Life Maps.</p></html>`);
+        "Content-Security-Policy": `default-src 'none'; form-action 'self' ${callbackOrigin}; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'`, "Referrer-Policy": "same-origin" });
+      res.end(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Доступ к Life Maps</title><style>body{font:16px system-ui;max-width:35rem;margin:2rem auto;padding:1rem}label{display:block;margin:1rem 0}input:not([type=checkbox]),button{box-sizing:border-box;width:100%;padding:.7rem;font:inherit}</style><h1>Подключить ИИ к Life Maps</h1><p>Клиент: <strong>${escapeHtml(auth.client.name)}</strong> (${escapeHtml(new URL(params.redirect_uri).host)})</p><p>Разрешения: чтение медицинских записей всех профилей аккаунта${auth.scope.includes("health:write") ? " и добавление записей" : ""}. Данные будут передаваться выбранному ИИ-сервису.</p><form method="post" action="${OAUTH}/authorize"><input type="hidden" name="nonce" value="${nonce}"><input type="hidden" name="request" value="${escapeHtml(serialized)}"><label>Электронная почта<input type="email" name="email" autocomplete="username" required maxlength="254"></label><label>Пароль<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><label><input type="checkbox" name="consent" value="yes" required> Я разрешаю доступ указанному клиенту.</label><button>Разрешить доступ</button></form><p>Отказ: закройте страницу. Отозвать доступ можно в аккаунте Life Maps.</p></html>`);
       return true;
     }
     if (path === OAUTH + "/authorize" && method === "POST") {

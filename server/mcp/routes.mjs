@@ -24,7 +24,12 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLim
   async function publicRoute(req, res, url) {
     if (url.pathname !== MCP_PATH && !url.pathname.startsWith(MCP_PATH + "/oauth/") && !metadataPaths.includes(url.pathname)) return false;
     if (!oauth) { json(res, 404, { error: "MCP is not configured" }); return true; }
-    if (req.headers.origin && req.headers.origin !== origin) {
+    // OAuth discovery and the consent page are public GET navigation targets.
+    // They return no account information and never grant access. All other
+    // routes retain the Origin check, including MCP transport and OAuth POST.
+    const publicNavigation = req.method === "GET" &&
+      (metadataPaths.includes(url.pathname) || url.pathname === MCP_PATH + "/oauth/authorize");
+    if (!publicNavigation && req.headers.origin && req.headers.origin !== origin) {
       json(res, 403, { error: "Origin rejected" }); return true;
     }
     if (await oauth.route(req, res, url)) return true;
