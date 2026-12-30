@@ -39,6 +39,21 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
   assert.equal(canonicalChallenge.status, 401);
   assert.match(canonicalChallenge.headers.get("www-authenticate"), /oauth-protected-resource\/mcp"/);
   assert.equal((await send("/mcp", {}, { Origin: "https://foreign.example" })).status, 403);
+  for (const origin of ["https://chatgpt.com", "https://chat.openai.com"]) {
+    const preflight = await request("/mcp", { method: "OPTIONS", headers: { Origin: origin,
+      "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization, content-type, mcp-protocol-version" } });
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+    assert.equal(preflight.headers.get("access-control-allow-credentials"), null);
+    const challenge = await send("/mcp", {}, { Origin: origin });
+    assert.equal(challenge.status, 401);
+    assert.equal(challenge.headers.get("access-control-allow-origin"), origin);
+    assert.match(challenge.headers.get("access-control-expose-headers"), /WWW-Authenticate/);
+  }
+  assert.equal((await request("/mcp", { method: "OPTIONS", headers: { Origin: "https://chatgpt.com.evil.example",
+    "Access-Control-Request-Method": "POST" } })).status, 403);
+  assert.equal((await request("/mcp", { method: "OPTIONS", headers: { Origin: "https://chatgpt.com",
+    "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "x-forbidden" } })).status, 403);
   const metadata = await (await request("/.well-known/oauth-authorization-server")).json();
   assert.equal(metadata.issuer, publicOrigin);
   assert.equal(metadata.authorization_endpoint, publicOrigin + "/authorize");
@@ -62,6 +77,7 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
     const nonce = /name="nonce" value="([^"]+)"/.exec(await page.text())[1];
     const input = { nonce, request: JSON.stringify(params), email: "alice@example.test", password: "long-password-123", consent: "yes" };
     assert.equal((await form("/api/mcp/oauth/authorize", input, { Origin: "https://foreign.example" })).status, 403);
+    assert.equal((await form("/api/mcp/oauth/authorize", input, { Origin: "https://chatgpt.com" })).status, 403);
     assert.equal((await form("/api/mcp/oauth/authorize", input, { Origin: "null" })).status, 403);
     assert.equal((await form("/api/mcp/oauth/authorize", input)).status, 403);
     const response = await form("/api/mcp/oauth/authorize", input, { Origin: publicOrigin });
@@ -90,6 +106,10 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
   };
   assert.equal((await rpc("initialize", { protocolVersion: "2025-06-18" })).protocolVersion, "2025-06-18");
   assert.equal((await rpc("tools/list", {})).tools.length, 7);
+  const browserTools = await send("/mcp", { jsonrpc: "2.0", id: 99, method: "tools/list" }, { Origin: "https://chatgpt.com", Authorization: "Bearer " + tokens.access_token });
+  assert.equal(browserTools.status, 200);
+  assert.equal(browserTools.headers.get("access-control-allow-origin"), "https://chatgpt.com");
+  assert.equal((await browserTools.json()).result.tools.length, 7);
   assert.deepEqual((await call("list_profiles", {})).profiles.map(p => p.id), ["adult", "child-a"]);
   assert.deepEqual((await call("list_health_records", { profile: "adult", collection: "healthEvents" })).records.map(r => r.id), ["existing"]);
   assert.equal((await call("list_health_records", { profile: "other-child", collection: "healthEvents" })).isError, true);

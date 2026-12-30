@@ -2,6 +2,7 @@ import { hashSessionToken } from "../security.mjs";
 import { McpStore } from "./store.mjs";
 import { createOAuth, MCP_PATH, LEGACY_MCP_PATH, isOAuthPath, isMetadataPath, isAuthorizationPath } from "./oauth.mjs";
 import { body, json } from "./http.mjs";
+import { protocolOrigin } from "./origin.mjs";
 import { availableTools, callHealthTool, HealthToolError } from "./records.mjs";
 
 const versions = ["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -24,13 +25,20 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLim
     const path = url.pathname;
     if (![MCP_PATH, LEGACY_MCP_PATH].includes(path) && !isOAuthPath(path) && !isMetadataPath(path)) return false;
     if (!oauth) { json(res, 404, { error: "MCP is not configured" }); return true; }
-    // OAuth discovery and the consent page are public GET navigation targets.
-    // They return no account information and never grant access. All other
-    // routes retain the Origin check, including MCP transport and OAuth POST.
-    const publicNavigation = req.method === "GET" &&
-      (isMetadataPath(path) || isAuthorizationPath(path));
-    if (!publicNavigation && req.headers.origin && req.headers.origin !== origin) {
-      json(res, 403, { error: "Origin rejected" }); return true;
+    // Match JARVI's exact ChatGPT Origin allowlist for bearer-token
+    // protocol endpoints; never extend it to the password/consent form.
+    if (isAuthorizationPath(path)) {
+      if (req.method !== "GET" && req.headers.origin !== origin) {
+        json(res, 403, { error: "Origin rejected" }); return true;
+      }
+    } else {
+      const metadata = isMetadataPath(path);
+      const methods = metadata ? ["GET"] : isOAuthPath(path) ? ["POST"] : ["GET", "POST"];
+      const accepted = protocolOrigin(req, res, origin, methods);
+      if (!accepted && !(metadata && req.method === "GET")) {
+        json(res, 403, { error: "Origin rejected" }); return true;
+      }
+      if (req.method === "OPTIONS") return true;
     }
     if (await oauth.route(req, res, url)) return true;
     const authorization = req.headers.authorization ?? "";
