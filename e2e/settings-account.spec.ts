@@ -15,9 +15,9 @@ test("requires authentication before mounting any personal section; settings ret
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
   await page.getByRole("button", { name: "Настройки", exact: true }).click();
   await expect(page.getByText(email, { exact: true })).toBeVisible();
-  await expect(page.getByLabel("URL MCP")).toHaveValue(origin + "/api/mcp");
+  await expect(page.getByLabel("URL MCP")).toHaveValue(origin + "/mcp");
   await page.getByRole("button", { name: "Копировать URL" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(origin + "/api/mcp");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(origin + "/mcp");
 
   const otherTab = await context.newPage();
   await otherTab.goto("/");
@@ -41,7 +41,7 @@ test("requires authentication before mounting any personal section; settings ret
   await page.reload();
   await page.getByRole("button", { name: "Настройки", exact: true }).click();
   await expect(page.getByRole("button", { name: "Выйти", exact: true })).toBeVisible();
-  await expect(page.getByLabel("URL MCP")).toHaveValue(origin + "/api/mcp");
+  await expect(page.getByLabel("URL MCP")).toHaveValue(origin + "/mcp");
 });
 
 test("fails closed when initial session check is unavailable; retry works at 320px", async ({ page }) => {

@@ -200,4 +200,22 @@ describe("server backup validation", () => {
     assert.equal(validateBackupPayload({ ...valid, records: malformed }), false);
   });
 
+  it("accepts the preventive checklist and specialized lab collections without silently dropping data", () => {
+    const value = { ...valid, records: { ...valid.records, preventiveChecklist: { screening: true, checkup: false },
+      gynecologyLabMeasurements: { smear: [{ id: "m1", date: "2026-10-01", value: "NILM", unit: "" }] },
+      urologyLabUploads: { psa: [{ id: "u1", blob: { __lifeMapsBlob: true, mimeType: "application/pdf", base64: "dGVzdA==" } }] } } };
+    assert.equal(validateBackupPayload(value), true);
+    assert.equal(validateBackupPayload({ ...value, records: { ...value.records, preventiveChecklist: { screening: "true" } } }), false);
+    value.records.gynecologyLabMeasurements.smear[0].date = "2026-02-30";
+    assert.equal(validateBackupPayload(value), false);
+  });
+
+  it("accepts large canonical base64 without a regexp stack overflow; rejects invalid padding bits", () => {
+    const blob = { __lifeMapsBlob: true, mimeType: "application/pdf", base64: "AAAA".repeat(1_000_000) };
+    const value = { ...valid, records: { labUploads: { test: [{ id: "large", blob }] } } };
+    assert.equal(validateBackupPayload(value), true);
+    blob.base64 = "AB==";
+    assert.equal(validateBackupPayload(value), false);
+  });
+
 });

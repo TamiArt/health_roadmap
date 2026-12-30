@@ -14,25 +14,25 @@ test("MCP OAuth writes appear in the application and app changes are readable vi
   await openAccountPanel(page);
   await expect(page.getByText("Синхронизировано", { exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Подключение ИИ (MCP)" }).click();
-  await expect(page.getByLabel("URL MCP")).toHaveValue(origin + "/api/mcp");
+  await expect(page.getByLabel("URL MCP")).toHaveValue(origin + "/mcp");
   const redirect = "https://client.example/callback";
-  const registration = await request.post("/api/mcp/oauth/register", { data: { client_name: "E2E MCP", redirect_uris: [redirect] } });
+  const registration = await request.post("/oauth/register", { data: { client_name: "E2E MCP", redirect_uris: [redirect] } });
   expect(registration.status()).toBe(201);
   const { client_id } = await registration.json();
   const verifier = "e".repeat(64);
   const params = { client_id, redirect_uri: redirect, response_type: "code", code_challenge_method: "S256",
     code_challenge: createHash("sha256").update(verifier).digest("base64url"), state: randomUUID(), scope: "health:read health:write" };
-  const consent = await request.get("/api/mcp/oauth/authorize?" + new URLSearchParams(params));
+  const consent = await request.get("/authorize?" + new URLSearchParams(params));
   const nonce = /name="nonce" value="([^"]+)"/.exec(await consent.text())![1];
-  const authorized = await request.post("/api/mcp/oauth/authorize", { form: { nonce, request: JSON.stringify(params), email, password, consent: "yes" },
+  const authorized = await request.post("/authorize", { form: { nonce, request: JSON.stringify(params), email, password, consent: "yes" },
     headers: { Origin: origin }, maxRedirects: 0 });
   expect(authorized.status()).toBe(303);
   const code = new URL(authorized.headers().location).searchParams.get("code")!;
-  const exchange = await request.post("/api/mcp/oauth/token", { form: { grant_type: "authorization_code", client_id, redirect_uri: redirect, code, code_verifier: verifier } });
+  const exchange = await request.post("/oauth/token", { form: { grant_type: "authorization_code", client_id, redirect_uri: redirect, code, code_verifier: verifier } });
   expect(exchange.status()).toBe(200);
   const { access_token } = await exchange.json();
   async function call(name: string, args: object) {
-    const response = await request.post("/api/mcp", { headers: { Authorization: "Bearer " + access_token },
+    const response = await request.post("/mcp", { headers: { Authorization: "Bearer " + access_token },
       data: { jsonrpc: "2.0", id: randomUUID(), method: "tools/call", params: { name, arguments: args } } });
     expect(response.status()).toBe(200);
     const result = (await response.json()).result;

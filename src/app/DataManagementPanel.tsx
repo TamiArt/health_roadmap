@@ -11,7 +11,7 @@ const CHANGE_LABELS: Record<string, string> = {
   lifeEvents: "Карта жизни", familyMembers: "Члены семьи", children: "Профили детей", familyEvents: "Семейные даты",
   vaccineStatuses: "Статусы вакцинации", vaccineRecords: "История вакцинации", adultToothData: "Стоматология",
   labUploads: "Документы анализов", labMeasurements: "Измерения анализов", healthEvents: "Медицинские события",
-  currentTracking: "Текущие наблюдения", healthMonitoring: "Контрольные показатели", labResultEntries: "Результаты анализов", childHealth: "Данные детей",
+  preventiveChecklist: "Профилактический чек-лист", currentTracking: "Текущие наблюдения", healthMonitoring: "Контрольные показатели", labResultEntries: "Результаты анализов", childHealth: "Данные детей",
   syncTombstones: "Удаления записей", notificationSettings: "Настройки уведомлений", calendarEvents: "Календарь и планы",
 };
 

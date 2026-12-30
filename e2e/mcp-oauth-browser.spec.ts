@@ -20,21 +20,21 @@ test("external browser OAuth navigation, consent submission and callback complet
     const email = `oauth-browser-${randomUUID()}@example.test`, password = "oauth-browser-password";
     const account = await request.post("/api/auth/register", { data: { email, password } });
     expect(account.status()).toBe(201);
-    const registration = await request.post("/api/mcp/oauth/register", { data: { client_name: "Browser OAuth test", redirect_uris: [callback] } });
+    const registration = await request.post("/oauth/register", { data: { client_name: "Browser OAuth test", redirect_uris: [callback] } });
     expect(registration.status()).toBe(201);
     const { client_id } = await registration.json();
     const verifier = "c".repeat(64), state = randomUUID();
     const params = new URLSearchParams({ client_id, redirect_uri: callback, response_type: "code",
       code_challenge_method: "S256", code_challenge: createHash("sha256").update(verifier).digest("base64url"), state,
-      scope: "health:read health:write", resource: origin + "/api/mcp" });
-    authorization = origin + "/api/mcp/oauth/authorize?" + params;
+      scope: "health:read health:write offline_access", resource: origin + "/mcp" });
+    authorization = origin + "/authorize?" + params;
     await page.goto(clientOrigin + "/start");
     await page.getByText("Connect", { exact: true }).click();
     await expect(page.getByRole("heading", { name: "Подключить ИИ к Life Maps" })).toBeVisible();
     await page.getByLabel("Электронная почта").fill(email);
     await page.getByLabel("Пароль").fill(password);
     await page.getByRole("checkbox").check();
-    const submitted = page.waitForResponse(response => response.url() === origin + "/api/mcp/oauth/authorize" && response.request().method() === "POST");
+    const submitted = page.waitForResponse(response => response.url() === origin + "/authorize" && response.request().method() === "POST");
     await page.getByRole("button", { name: "Разрешить доступ" }).click();
     const response = await submitted;
     expect(await response.request().headerValue("origin")).toBe(origin);
@@ -43,11 +43,11 @@ test("external browser OAuth navigation, consent submission and callback complet
     expect(callbackReferrer).toBeUndefined();
     const location = new URL(page.url());
     expect(location.searchParams.get("state")).toBe(state);
-    const exchange = await request.post("/api/mcp/oauth/token", { form: { grant_type: "authorization_code", code: location.searchParams.get("code")!,
-      client_id, redirect_uri: callback, code_verifier: verifier, resource: origin + "/api/mcp" } });
+    const exchange = await request.post("/oauth/token", { form: { grant_type: "authorization_code", code: location.searchParams.get("code")!,
+      client_id, redirect_uri: callback, code_verifier: verifier, resource: origin + "/mcp" } });
     expect(exchange.status()).toBe(200);
     const { access_token } = await exchange.json();
-    const tools = await request.post("/api/mcp", { headers: { Authorization: "Bearer " + access_token },
+    const tools = await request.post("/mcp", { headers: { Authorization: "Bearer " + access_token },
       data: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
     expect(tools.status()).toBe(200);
     expect((await tools.json()).result.tools.length).toBeGreaterThan(0);

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { validateBackupPayload } from "./backup-validation.mjs";
+import { backupValidationError } from "./backup-validation.mjs";
 import { createSessionToken, hashPassword, hashSessionToken, isValidEmail, normalizeEmail, verifyPassword } from "./security.mjs";
 import { loadAccountData, saveAccountData, isOperationId } from "./account-data.mjs";
 import { createMcpRoutes } from "./mcp/routes.mjs";
@@ -231,8 +231,9 @@ export function createRequestHandler({ database, encryptionKey, secureCookies, m
           return;
         }
         const body = await readJson(request);
-        if (!validateBackupPayload(body?.payload)) {
-          sendJson(response, 400, { error: "Формат резервной копии не поддерживается." });
+        const validationError = backupValidationError(body?.payload);
+        if (validationError) {
+          sendJson(response, 400, { error: validationError });
           return;
         }
         if (!isOperationId(body.operationId)) {

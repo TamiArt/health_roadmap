@@ -1,4 +1,5 @@
-import { validTracking } from "../shared/current-tracking.mjs";
+import { backupValidationError, isAllowedRecordKey, validBase64 } from "../shared/backup-validation.mjs";
+export { isAllowedRecordKey };
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 const DB_NAME = "life-maps";
@@ -51,38 +52,6 @@ export type BackupPayload = {
   exportedAt: string;
   records: Record<string, unknown>;
 };
-
-const ALLOWED_KEYS = new Set([
-  "lifeEvents",
-  "familyMembers",
-  "children",
-  "familyEvents",
-  "vaccineStatuses",
-  "vaccineRecords",
-  "adultToothData",
-  "labUploads",
-  "labMeasurements",
-  "preventiveChecklist",
-  "gynecologyLabUploads",
-  "gynecologyLabMeasurements",
-  "gynecologyLabCustomTests",
-  "urologyLabUploads",
-  "urologyLabMeasurements",
-  "urologyLabCustomTests",
-  "labCustomTests",
-  "ultrasoundRecords",
-  "healthEvents",
-  "healthMonitoring",
-  "currentTracking",
-  "labResultEntries",
-  "syncTombstones",
-  "notificationSettings",
-  "calendarEvents",
-]);
-
-export function isAllowedRecordKey(key: string): boolean {
-  return ALLOWED_KEYS.has(key) || /^childHealth:[a-zA-Z0-9_-]+:(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|ultrasoundRecords|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/.test(key);
-}
 
 let databasePromise: Promise<IDBDatabase> | undefined;
 
@@ -380,7 +349,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 function base64ToBytes(base64: string): Uint8Array {
-  if (base64.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64)) {
+  if (!validBase64(base64)) {
     throw new Error("Некорректное кодирование вложения в резервной копии.");
   }
   const binary = atob(base64);
@@ -424,178 +393,6 @@ export async function decodeBackupValue(value: unknown): Promise<unknown> {
   return value;
 }
 
-function isValidBackupDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(value + "T00:00:00");
-  return !Number.isNaN(date.getTime()) && date.getFullYear() === Number(value.slice(0, 4)) &&
-    date.getMonth() + 1 === Number(value.slice(5, 7)) && date.getDate() === Number(value.slice(8, 10));
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function hasUniqueIds(items: unknown[]): boolean {
-  const ids = items.map(item => isPlainRecord(item) ? item.id : undefined);
-  return ids.every(id => typeof id === "string" && id.trim().length > 0) && new Set(ids).size === ids.length;
-}
-
-function validateRecordValue(key: string, value: unknown): void {
-  if (key === "syncTombstones") {
-    if (!isPlainRecord(value) || Object.entries(value).some(([path, entries]) =>
-      !path || path.length > 256 || !isPlainRecord(entries) || Object.entries(entries).some(([id, tombstone]) =>
-        !id || !isPlainRecord(tombstone) || !Number.isSafeInteger(tombstone.version) ||
-        Number(tombstone.version) < 1 || typeof tombstone.deletedAt !== "string" ||
-        Number.isNaN(Date.parse(tombstone.deletedAt))))) {
-      throw new Error("Журнал удалений содержит некорректные версии записей.");
-    }
-    return;
-  }
-  if (key === "labResultEntries" || key.endsWith(":labResultEntries")) {
-    if (!Array.isArray(value) || !hasUniqueIds(value) || value.some(entry => {
-      if (!isPlainRecord(entry) || typeof entry.id !== "string" || !entry.id.trim() || typeof entry.testName !== "string" ||
-          typeof entry.date !== "string" || !isValidBackupDate(entry.date) ||
-          !Array.isArray(entry.indicators) || entry.indicators.length === 0 || !hasUniqueIds(entry.indicators)) return true;
-      if (entry.indicators.some(indicator => !isPlainRecord(indicator) || typeof indicator.id !== "string" ||
-          typeof indicator.name !== "string" || typeof indicator.value !== "number" || !Number.isFinite(indicator.value) ||
-          typeof indicator.unit !== "string")) return true;
-      const documents = [...(Array.isArray(entry.documents) ? entry.documents : []), ...(entry.document ? [entry.document] : [])];
-      if (entry.documents !== undefined && !Array.isArray(entry.documents)) return true;
-      if (!hasUniqueIds(documents)) return true;
-      return documents.some(document => {
-        if (!isPlainRecord(document) || typeof document.id !== "string" || typeof document.name !== "string" ||
-            (document.mimeType !== undefined && typeof document.mimeType !== "string") || !isPlainRecord(document.blob)) return true;
-        const blob = document.blob;
-        return !(typeof Blob !== "undefined" && blob instanceof Blob) &&
-          !(blob.__lifeMapsBlob === true && typeof blob.base64 === "string" && typeof blob.mimeType === "string");
-      });
-    })) throw new Error("Повреждена история результатов анализов.");
-    return;
-  }
-
-  const arrayKeys = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "currentTracking", "vaccineRecords", "calendarEvents", "ultrasoundRecords"]);
-  const isCustomLabTestsKey = key === "labCustomTests" || key.endsWith("LabCustomTests") || key.endsWith(":labCustomTests");
-  const arrayKey = arrayKeys.has(key) || [...arrayKeys].some(name => key.endsWith(`:${name}`)) || isCustomLabTestsKey;
-  if (arrayKey) {
-    if (!Array.isArray(value) || !hasUniqueIds(value)) {
-      throw new Error(`В списке ${key} обнаружены некорректные или повторяющиеся идентификаторы.`);
-    }
-    if (key === "currentTracking" && !value.every(validTracking)) throw new Error("Повреждён журнал текущих наблюдений.");
-    if (isCustomLabTestsKey && value.some(item => !isPlainRecord(item) ||
-        typeof item.name !== "string" || !item.name.trim() || item.name.length > 100 ||
-        typeof item.what !== "string" || item.what.length > 300 ||
-        typeof item.frequency !== "string" || item.frequency.length > 100 ||
-        !["all", "f", "m"].includes(String(item.gender)))) {
-      throw new Error(`Список пользовательских анализов повреждён: ${key}.`);
-    }
-    if (key === "ultrasoundRecords" || key.endsWith(":ultrasoundRecords")) {
-      const invalid = value.some(item => {
-        if (!isPlainRecord(item) || typeof item.type !== "string" || !item.type.trim() || item.type.length > 120 ||
-            typeof item.date !== "string" || !isValidBackupDate(item.date) ||
-            typeof item.doctorSurname !== "string" || !item.doctorSurname.trim() || item.doctorSurname.length > 100 ||
-            typeof item.result !== "string" || !item.result.trim() || item.result.length > 5000 ||
-            !Array.isArray(item.attachments) || item.attachments.length > 3 || !hasUniqueIds(item.attachments)) return true;
-        return item.attachments.some(file => !isPlainRecord(file) || typeof file.name !== "string" || file.name.length > 255 ||
-          typeof file.mimeType !== "string" || !["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.mimeType) ||
-          !((typeof Blob !== "undefined" && file.blob instanceof Blob) ||
-            (isPlainRecord(file.blob) && file.blob.__lifeMapsBlob === true && typeof file.blob.base64 === "string" && file.blob.mimeType === file.mimeType)));
-      });
-      if (invalid) throw new Error(`Архив УЗИ повреждён: ${key}.`);
-    }
-    if (key === "calendarEvents" || key.endsWith(":calendarEvents")) {
-      const types = new Set(["appointment", "examination", "lab", "vaccination", "medication", "treatment", "other"]);
-      const statuses = new Set(["planned", "completed", "cancelled"]);
-      const linkTypes = new Set(["health", "lab", "vaccine", "monitoring"]);
-      const invalid = value.some(event => {
-        if (!isPlainRecord(event) || typeof event.id !== "string" || !event.id ||
-            !types.has(String(event.type)) || !statuses.has(String(event.status)) ||
-            typeof event.title !== "string" || !event.title.trim() || event.title.length > 120 ||
-            typeof event.date !== "string" || !isValidBackupDate(event.date) ||
-            (event.endDate !== "" && (typeof event.endDate !== "string" || !isValidBackupDate(event.endDate) || event.endDate < event.date)) ||
-            typeof event.time !== "string" || (event.time !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time)) ||
-            typeof event.facility !== "string" || event.facility.length > 160 ||
-            typeof event.details !== "string" || event.details.length > 1500) return true;
-        const reminder = event.reminder;
-        if (!isPlainRecord(reminder) || typeof reminder.enabled !== "boolean" ||
-            !Number.isInteger(reminder.leadDays) || Number(reminder.leadDays) < 0 || Number(reminder.leadDays) > 365 ||
-            typeof reminder.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(reminder.time)) return true;
-        if (event.link !== undefined && (!isPlainRecord(event.link) || !linkTypes.has(String(event.link.type)) ||
-            typeof event.link.id !== "string" || !event.link.id ||
-            typeof event.link.label !== "string" || event.link.label.length > 300)) return true;
-        return typeof event.createdAt !== "string" || Number.isNaN(Date.parse(event.createdAt)) ||
-          typeof event.updatedAt !== "string" || Number.isNaN(Date.parse(event.updatedAt));
-      });
-      if (invalid) throw new Error(`Повреждена запись календаря: ${key}.`);
-    }
-    if (key === "healthEvents" || key.endsWith(":healthEvents")) {
-      if (value.some(item => typeof item.date !== "string" || !isValidBackupDate(item.date))) {
-        throw new Error(`Повреждены даты медицинских событий: ${key}.`);
-      }
-    }
-    if (key === "vaccineRecords" || key.endsWith(":vaccineRecords")) {
-      const invalid = value.some(item => {
-        if (!isPlainRecord(item) || typeof item.vaccineId !== "string" || typeof item.vaccineName !== "string" ||
-            typeof item.date !== "string" || !isValidBackupDate(item.date) ||
-            typeof item.dose !== "string" || typeof item.facility !== "string" || typeof item.notes !== "string") return true;
-        if (item.documents === undefined) return false;
-        return !Array.isArray(item.documents) || !hasUniqueIds(item.documents) || item.documents.some(document =>
-          !isPlainRecord(document) || typeof document.id !== "string" || typeof document.name !== "string" ||
-          typeof document.mimeType !== "string" || !isPlainRecord(document.blob) ||
-          !((typeof Blob !== "undefined" && document.blob instanceof Blob) ||
-            (document.blob.__lifeMapsBlob === true && typeof document.blob.base64 === "string" && typeof document.blob.mimeType === "string")));
-      });
-      if (invalid) throw new Error(`Повреждена история вакцинации: ${key}.`);
-    }
-    if (key === "healthMonitoring" || key.endsWith(":healthMonitoring")) {
-      const hasInvalidMeasurements = value.some(item => {
-        if (!isPlainRecord(item)) return true;
-        if (item.nextDueDate !== undefined && item.nextDueDate !== "" &&
-            (typeof item.nextDueDate !== "string" || !isValidBackupDate(item.nextDueDate))) return true;
-        if (item.lastCheckedDate !== undefined && item.lastCheckedDate !== "" &&
-            (typeof item.lastCheckedDate !== "string" || !isValidBackupDate(item.lastCheckedDate))) return true;
-        const reminder = item.reminder;
-        if (reminder !== undefined && (!isPlainRecord(reminder) || typeof reminder.enabled !== "boolean" ||
-            !Number.isInteger(reminder.leadDays) || Number(reminder.leadDays) < 0 || Number(reminder.leadDays) > 365 ||
-            typeof reminder.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(reminder.time))) return true;
-        const readings: unknown = item.measurements ?? [];
-        if (!Array.isArray(readings) || !hasUniqueIds(readings)) return true;
-        return readings.some((reading: unknown) => !isPlainRecord(reading) ||
-          typeof reading.date !== "string" || !isValidBackupDate(reading.date) ||
-          typeof reading.value !== "number" || !Number.isFinite(reading.value) || typeof reading.unit !== "string");
-      });
-      if (hasInvalidMeasurements) throw new Error(`Повреждена история значений в списке ${key}.`);
-    }
-    return;
-  }
-
-  if (!isPlainRecord(value)) throw new Error(`Повреждена запись данных: ${key}`);
-  if (key === "labMeasurements" || key.endsWith(":labMeasurements") || key.endsWith("LabMeasurements")) {
-    for (const [testId, measurements] of Object.entries(value)) {
-      if (!Array.isArray(measurements) || !hasUniqueIds(measurements) || measurements.some(item => {
-        if (!isPlainRecord(item) || typeof item.id !== "string" || typeof item.value !== "string" ||
-            typeof item.unit !== "string" || typeof item.date !== "string" || !isValidBackupDate(item.date)) return true;
-        const date = new Date(item.date + "T00:00:00");
-        return Number.isNaN(date.getTime()) || date.getFullYear() !== Number(item.date.slice(0,4)) ||
-          date.getMonth()+1 !== Number(item.date.slice(5,7)) || date.getDate() !== Number(item.date.slice(8,10));
-      })) throw new Error(`Повреждены значения анализов для исследования ${testId}.`);
-    }
-  }
-
-  if (key === "labUploads" || key.endsWith(":labUploads") || key.endsWith("LabUploads")) {
-    for (const [testId, uploads] of Object.entries(value)) {
-      if (!Array.isArray(uploads) || !hasUniqueIds(uploads) || uploads.some(item => {
-        if (!isPlainRecord(item) || !isPlainRecord(item.blob)) return true;
-        const blob = item.blob;
-        const isStoredBlob = typeof Blob !== "undefined" && blob instanceof Blob;
-        const isBackupBlob = blob.__lifeMapsBlob === true && typeof blob.base64 === "string" && typeof blob.mimeType === "string";
-        return !isStoredBlob && !isBackupBlob;
-      })) {
-        throw new Error(`Повреждены вложения для исследования ${testId}.`);
-      }
-    }
-  }
-}
-
 export function migrateBackup(input: BackupPayload): BackupPayload {
   if (input.format !== BACKUP_FORMAT) throw new Error("Файл не является резервной копией Life Maps.");
   if (!Number.isInteger(input.schemaVersion) || input.schemaVersion < 0 || input.schemaVersion > CURRENT_SCHEMA_VERSION) {
@@ -605,32 +402,11 @@ export function migrateBackup(input: BackupPayload): BackupPayload {
     throw new Error("Структура резервной копии повреждена.");
   }
 
-  let records = { ...input.records };
-  let version = input.schemaVersion;
-
-  // Migration 0 -> 1: mark the first supported backup schema; preserve all records.
-  if (version === 0) {
-    // Keep every record during migration; validation below rejects unknown keys.
-    version = 1;
-  }
-
-  for (const [key, value] of Object.entries(records)) {
-    if (!isAllowedRecordKey(key)) throw new Error(`Неизвестный тип данных в резервной копии: ${key}`);
-    validateRecordValue(key, value);
-  }
-
-  const children = Array.isArray(records.children) ? records.children : [];
-  if (children.length && (!hasUniqueIds(children) || children.some(child =>
-    !isPlainRecord(child) || typeof child.id !== "string" || !/^[a-zA-Z0-9_-]+$/.test(child.id)))) {
-    throw new Error("Список профилей содержит некорректные или повторяющиеся идентификаторы.");
-  }
-  const childIds = new Set(children.map(child => (child as Record<string, unknown>).id as string));
-  for (const key of Object.keys(records)) {
-    const childRecord = /^childHealth:([a-zA-Z0-9_-]+):/.exec(key);
-    if (childRecord && !childIds.has(childRecord[1])) {
-      throw new Error(`В резервной копии есть медицинские данные для отсутствующего профиля ребёнка: ${childRecord[1]}.`);
-    }
-  }
+  // Version-zero backups contain the same records; validate the migrated wire format.
+  const records = { ...input.records };
+  const version = CURRENT_SCHEMA_VERSION;
+  const error = backupValidationError({ ...input, records, schemaVersion: version });
+  if (error) throw new Error(error);
 
   return {
     format: BACKUP_FORMAT,

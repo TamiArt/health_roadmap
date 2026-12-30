@@ -54,7 +54,7 @@ export function McpConnectionsPanel({ standalone = false, accountId }: { standal
           try { await navigator.clipboard.writeText(status.url!); setMessage("URL скопирован."); }
           catch { setMessage("Выделите и скопируйте URL вручную."); }
         }}>Копировать URL</button>
-        <p className="text-muted-foreground">Вставьте адрес в MCP-клиент и подтвердите разрешения через OAuth. ИИ получит доступ только после авторизации.</p>
+        <p className="text-muted-foreground">В MCP-клиенте выберите URL сервера (Streamable HTTP), авторизацию OAuth и вставьте адрес. Войдите с почтой и паролем Life Maps и подтвердите доступ. Токен вручную не нужен.</p>
         {!accountId && <p className="text-muted-foreground">Для управления подключениями войдите в аккаунт Life Maps.</p>}
         {accountId && status.connections && <>
           {status.connections.length === 0 && <p>Нет активных подключений.</p>}

@@ -3,7 +3,7 @@
 ## Целевые ресурсы
 
 - Репозиторий: `TamiArt/health_roadmap`. Main не изменять напрямую.
-- Worker: `health-roadmap`; MCP: `https://health-roadmap.plantcare-tami.workers.dev/api/mcp`.
+- Worker: `health-roadmap`; MCP: `https://health-roadmap.plantcare-tami.workers.dev/mcp`.
 - D1: `health-roadmap-db`, UUID `814cd080-d854-4d35-8ef5-5df064227885`, binding `HEALTH_DB`.
 - `plantcare-tami` — существующий общий workers.dev subdomain аккаунта, не имя целевого Worker. Не менять его и не обращаться к другим проектам.
 - Vercel: `https://healthroadmap.vercel.app`; `vercel.json` проксирует /api/* на отдельный Worker. MCP-клиенты используют канонический URL Worker, а не Vercel.
@@ -23,7 +23,7 @@
 1. Проверить точный ID базы в wrangler.jsonc и в Cloudflare. Не применять SQL к другим D1.
 2. Перед изменениями схемы сделать резервную копию и проверить восстановление. Применять только новые миграции к health-roadmap-db. 0001 уже применена при создании (идемпотентный DDL).
 3. Сборка, typecheck, unit, E2E; затем deploy только целевого Worker с сохранением действующего секрета: Wrangler (с авторизованным токеном, `npx wrangler deploy --keep-vars`) или Cloudflare API. Не заменять ключ.
-4. Проверить GET /api/ready = 200 и GET /.well-known/oauth-authorization-server = 200. Неавторизованный /api/mcp = 401.
+4. Проверить GET /api/ready = 200 и GET /.well-known/oauth-authorization-server = 200. Неавторизованный /mcp и legacy /api/mcp = 401.
 5. Временно создать синтетический аккаунт, проверить OAuth, API ↔ MCP, повтор операции и отзыв. Удалить только созданный тестовый аккаунт.
 6. После merge владельцем проверить прокси Vercel /api/ready и оба направления синхронизации из реального интерфейса. Не считать production UI проверенным до этого.
 

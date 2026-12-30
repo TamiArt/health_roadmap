@@ -23,6 +23,7 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
     assert.equal(response.status, 200);
   };
   await put(alice, { children: [{ id: "child-a", name: "Child A", birthYear: 2020, emoji: "★" }],
+    preventiveChecklist: { "age20-cytology": true },
     healthEvents: [{ id: "existing", title: "Existing", date: "2026-12-01", description: "", kind: "other" }] });
   await put(bob, { healthEvents: [{ id: "private", title: "Other account", date: "2026-12-01", description: "", kind: "other" }] });
   assert.equal((await send("/api/mcp", {}, { Origin: "https://foreign.example" })).status, 403);
@@ -32,8 +33,18 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
   assert.match(unauthorized.headers.get("www-authenticate"), /oauth-protected-resource/);
   const resource = await (await request("/.well-known/oauth-protected-resource/api/mcp")).json();
   assert.equal(resource.resource, publicOrigin + "/api/mcp");
+  const canonicalResource = await (await request("/.well-known/oauth-protected-resource/mcp")).json();
+  assert.equal(canonicalResource.resource, publicOrigin + "/mcp");
+  const canonicalChallenge = await send("/mcp", {});
+  assert.equal(canonicalChallenge.status, 401);
+  assert.match(canonicalChallenge.headers.get("www-authenticate"), /oauth-protected-resource\/mcp"/);
+  assert.equal((await send("/mcp", {}, { Origin: "https://foreign.example" })).status, 403);
   const metadata = await (await request("/.well-known/oauth-authorization-server")).json();
   assert.equal(metadata.issuer, publicOrigin);
+  assert.equal(metadata.authorization_endpoint, publicOrigin + "/authorize");
+  assert.equal(metadata.registration_endpoint, publicOrigin + "/oauth/register");
+  assert.equal(metadata.token_endpoint, publicOrigin + "/oauth/token");
+  assert.ok(metadata.scopes_supported.includes("offline_access"));
   const redirect = "https://client.example/callback";
   const registration = await send("/api/mcp/oauth/register", { client_name: "Test AI", redirect_uris: [redirect], token_endpoint_auth_method: "none" });
   assert.equal(registration.status, 201);
@@ -92,6 +103,7 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
   const ultrasound = await call("append_ultrasound", { profile: "child-a", operationId: randomUUID(), date: "2026-12-28", type: "Ultrasound", doctorSurname: "Test", result: "Confirmed report" });
   assert.equal(ultrasound.revision, 3);
   const account = await (await request("/api/data", { headers: { Cookie: alice } })).json();
+  assert.equal(account.payload.records.preventiveChecklist["age20-cytology"], true);
   assert.equal(account.payload.records.labResultEntries[0].indicators[0].value, 36.9);
   assert.equal(account.payload.records["childHealth:child-a:ultrasoundRecords"][0].result, "Confirmed report");
   assert.ok(account.payload.records.labResultEntries[0].documents[0].blob.base64);

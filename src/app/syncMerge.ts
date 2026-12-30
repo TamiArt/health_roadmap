@@ -3,7 +3,16 @@ import { VACCINES } from "./healthData";
 const missing = Symbol("missing");
 type Value = unknown | typeof missing;
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+function equal(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((value, i) => equal(value, b[i]));
+  if (isObject(a) && isObject(b)) {
+    const keys = Object.keys(a).filter(key => a[key] !== undefined);
+    return keys.length === Object.keys(b).filter(key => b[key] !== undefined).length &&
+      keys.every(key => Object.hasOwn(b, key) && equal(a[key], b[key]));
+  }
+  return false;
+}
 
 function mergeValue(base: Value, local: Value, remote: Value, path: string, conflicts: string[], strategy?: "local" | "remote"): Value {
   if (equal(local, base)) return remote;
