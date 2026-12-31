@@ -8,13 +8,13 @@ export function mcpUrlFromChallenge(header: string | null): string | null {
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(metadata.hostname);
     if (metadata.username || metadata.password || metadata.search || metadata.hash ||
       (metadata.protocol !== "https:" && !(local && metadata.protocol === "http:")) ||
-      metadata.pathname !== "/.well-known/oauth-protected-resource/api/mcp") return null;
-    return metadata.origin + "/api/mcp";
+      !["/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource/api/mcp"].includes(metadata.pathname)) return null;
+    return metadata.origin + metadata.pathname.slice("/.well-known/oauth-protected-resource".length);
   } catch { return null; }
 }
 
 export async function discoverMcpUrl(): Promise<string | null> {
-  const response = await fetch("/api/mcp", { credentials: "omit", cache: "no-store" });
+  const response = await fetch("/mcp", { credentials: "omit", cache: "no-store" });
   if (response.status === 404) return null;
   if (response.status !== 401) throw new Error("Не удалось проверить адрес MCP.");
   const url = mcpUrlFromChallenge(response.headers.get("WWW-Authenticate"));

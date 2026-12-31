@@ -11,7 +11,7 @@ const CHANGE_LABELS: Record<string, string> = {
   lifeEvents: "Карта жизни", familyMembers: "Члены семьи", children: "Профили детей", familyEvents: "Семейные даты",
   vaccineStatuses: "Статусы вакцинации", vaccineRecords: "История вакцинации", adultToothData: "Стоматология",
   labUploads: "Документы анализов", labMeasurements: "Измерения анализов", healthEvents: "Медицинские события",
-  currentTracking: "Текущие наблюдения", healthMonitoring: "Контрольные показатели", labResultEntries: "Результаты анализов", childHealth: "Данные детей",
+  preventiveChecklist: "Профилактический чек-лист", currentTracking: "Текущие наблюдения", healthMonitoring: "Контрольные показатели", labResultEntries: "Результаты анализов", childHealth: "Данные детей",
   syncTombstones: "Удаления записей", notificationSettings: "Настройки уведомлений", calendarEvents: "Календарь и планы",
 };
 
@@ -230,7 +230,7 @@ export function DataManagementPanel({
         <p id="backup-status" role={messageType === "error" ? "alert" : "status"} aria-live={messageType === "error" ? "assertive" : "polite"} className="pointer-events-none max-w-full rounded-lg bg-card/95 px-3 py-1.5 text-right text-[10px] text-muted-foreground shadow sm:max-w-72">
           {message}
         </p>
-      ) : (
+      ) : inSettings ? null : (
         <p role="status" aria-live="polite" className="pointer-events-none hidden max-w-72 rounded-lg bg-card/95 px-3 py-1.5 text-right text-[10px] text-muted-foreground shadow sm:block">
           {storageReady ? syncState.detail : "Подключение локальной базы…"}
         </p>

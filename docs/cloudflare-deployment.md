@@ -3,7 +3,7 @@
 ## Целевые ресурсы
 
 - Репозиторий: `TamiArt/health_roadmap`. Main не изменять напрямую.
-- Worker: `health-roadmap`; MCP: `https://health-roadmap.plantcare-tami.workers.dev/api/mcp`.
+- Worker: `health-roadmap`; MCP: `https://health-roadmap.plantcare-tami.workers.dev/mcp`.
 - D1: `health-roadmap-db`, UUID `814cd080-d854-4d35-8ef5-5df064227885`, binding `HEALTH_DB`.
 - `plantcare-tami` — существующий общий workers.dev subdomain аккаунта, не имя целевого Worker. Не менять его и не обращаться к другим проектам.
 - Vercel: `https://healthroadmap.vercel.app`; `vercel.json` проксирует /api/* на отдельный Worker. MCP-клиенты используют канонический URL Worker, а не Vercel.
@@ -23,7 +23,7 @@
 1. Проверить точный ID базы в wrangler.jsonc и в Cloudflare. Не применять SQL к другим D1.
 2. Перед изменениями схемы сделать резервную копию и проверить восстановление. Применять только новые миграции к health-roadmap-db. 0001 уже применена при создании (идемпотентный DDL).
 3. Сборка, typecheck, unit, E2E; затем deploy только целевого Worker с сохранением действующего секрета: Wrangler (с авторизованным токеном, `npx wrangler deploy --keep-vars`) или Cloudflare API. Не заменять ключ.
-4. Проверить GET /api/ready = 200 и GET /.well-known/oauth-authorization-server = 200. Неавторизованный /api/mcp = 401.
+4. Проверить GET /api/ready = 200 и GET /.well-known/oauth-authorization-server = 200. Неавторизованный /mcp и legacy /api/mcp = 401.
 5. Временно создать синтетический аккаунт, проверить OAuth, API ↔ MCP, повтор операции и отзыв. Удалить только созданный тестовый аккаунт.
 6. После merge владельцем проверить прокси Vercel /api/ready и оба направления синхронизации из реального интерфейса. Не считать production UI проверенным до этого.
 
@@ -34,3 +34,7 @@
 ## Исправление браузерной OAuth-авторизации 29.12.2026
 
 Worker `health-roadmap` обновлён из ветки `fix/mcp-oauth-origin-2026-12-29` (deployment `d91f5602e3474c6bb308c54df1f696f1`); исходный D1 UUID, настройки и секрет сохранены. Реальная проверка readiness, внешнего consent GET, блокировки чужого/null Origin в POST, корректного 303, PKCE, tools/list и отзыва прошла. Синтетические записи удалены. Слияние main и проверка подключения в реальном ChatGPT-клиенте остаются отдельными шагами.
+
+## 30.12.2026 — исправление MCP и синхронизации
+
+Worker `health-roadmap` — version `f5ec7e1a-cb92-4a7b-9d4c-dabfd9050a46`, 100% traffic, code commit `9f64f25` ветки `fix/mcp-sync-compatibility-2026-12-30`. D1 UUID и секрет шифрования сохранены; миграций нет. Live: readiness 200, /mcp discovery, ChatGPT CORS preflight 204, legacy /api/mcp 401 без токена, Vercel PUT чек-листа 200 и GET без потерь, некорректный снимок 400, OAuth DCR/consent/PKCE, tools/list, запись наблюдения из MCP → чтение через Vercel, отзыв → 401. Синтетический аккаунт/клиент удалены; реальные данные не проверялись. Изменённый UI синхронизации и toast поступят на Vercel после merge владельцем; реальное подключение ChatGPT — отдельная приёмка.

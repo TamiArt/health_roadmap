@@ -1,11 +1,11 @@
 import { hashSessionToken } from "../security.mjs";
 import { McpStore } from "./store.mjs";
-import { createOAuth, MCP_PATH } from "./oauth.mjs";
+import { createOAuth, MCP_PATH, LEGACY_MCP_PATH, isOAuthPath, isMetadataPath, isAuthorizationPath } from "./oauth.mjs";
 import { body, json } from "./http.mjs";
+import { protocolOrigin } from "./origin.mjs";
 import { availableTools, callHealthTool, HealthToolError } from "./records.mjs";
 
 const versions = ["2025-11-25", "2025-06-18", "2025-03-26"];
-const metadataPaths = ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource" + MCP_PATH, "/.well-known/oauth-authorization-server"];
 const result = (id, value) => ({ jsonrpc: "2.0", id, result: value });
 const error = (id, code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
 
@@ -22,22 +22,30 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLim
   const store = origin ? (providedStore ?? new McpStore(database.database)) : null;
   const oauth = store ? createOAuth({ database, store, origin, rateLimited }) : null;
   async function publicRoute(req, res, url) {
-    if (url.pathname !== MCP_PATH && !url.pathname.startsWith(MCP_PATH + "/oauth/") && !metadataPaths.includes(url.pathname)) return false;
+    const path = url.pathname;
+    if (![MCP_PATH, LEGACY_MCP_PATH].includes(path) && !isOAuthPath(path) && !isMetadataPath(path)) return false;
     if (!oauth) { json(res, 404, { error: "MCP is not configured" }); return true; }
-    // OAuth discovery and the consent page are public GET navigation targets.
-    // They return no account information and never grant access. All other
-    // routes retain the Origin check, including MCP transport and OAuth POST.
-    const publicNavigation = req.method === "GET" &&
-      (metadataPaths.includes(url.pathname) || url.pathname === MCP_PATH + "/oauth/authorize");
-    if (!publicNavigation && req.headers.origin && req.headers.origin !== origin) {
-      json(res, 403, { error: "Origin rejected" }); return true;
+    // Match JARVI's exact ChatGPT Origin allowlist for bearer-token
+    // protocol endpoints; never extend it to the password/consent form.
+    if (isAuthorizationPath(path)) {
+      if (req.method !== "GET" && req.headers.origin !== origin) {
+        json(res, 403, { error: "Origin rejected" }); return true;
+      }
+    } else {
+      const metadata = isMetadataPath(path);
+      const methods = metadata ? ["GET"] : isOAuthPath(path) ? ["POST"] : ["GET", "POST"];
+      const accepted = protocolOrigin(req, res, origin, methods);
+      if (!accepted && !(metadata && req.method === "GET")) {
+        json(res, 403, { error: "Origin rejected" }); return true;
+      }
+      if (req.method === "OPTIONS") return true;
     }
     if (await oauth.route(req, res, url)) return true;
     const authorization = req.headers.authorization ?? "";
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(authorization);
     const grant = match && await store.access(hashSessionToken(match[1]));
     if (!grant) {
-      json(res, 401, { error: "invalid_token" }, { "WWW-Authenticate": `Bearer resource_metadata="${oauth.resourceMetadata}"` }); return true;
+      json(res, 401, { error: "invalid_token" }, { "WWW-Authenticate": `Bearer resource_metadata="${oauth.resourceMetadata(path)}"` }); return true;
     }
     if (await rateLimited("mcp:grant:" + grant.id, 240, 60000)) { json(res, 429, { error: "rate_limit" }); return true; }
     if (req.method !== "POST") { json(res, 405, { error: "Method not allowed" }, { Allow: "POST" }); return true; }
@@ -62,7 +70,7 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLim
       try {
         // Recheck after asynchronous body parsing, so a revoked grant cannot write.
         const active = await store.access(hashSessionToken(match[1]));
-        if (!active) { json(res, 401, { error: "invalid_token" }, { "WWW-Authenticate": `Bearer resource_metadata="${oauth.resourceMetadata}"` }); return true; }
+        if (!active) { json(res, 401, { error: "invalid_token" }, { "WWW-Authenticate": `Bearer resource_metadata="${oauth.resourceMetadata(path)}"` }); return true; }
         const data = await callHealthTool({ database, encryptionKey, grant: active, name: rpc.params?.name, args: rpc.params?.arguments ?? {} });
         response = result(rpc.id, { content: [{ type: "text", text: JSON.stringify(data) }] });
       } catch (cause) {
@@ -75,7 +83,7 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLim
     return true;
   }
   async function accountRoute(req, res, url, user) {
-    if (url.pathname !== MCP_PATH + "/connections") return false;
+    if (url.pathname !== LEGACY_MCP_PATH + "/connections") return false;
     if (!user) { json(res, 401, { error: "Login required" }); return true; }
     if (req.method === "GET") {
       json(res, 200, { url: oauth?.resource ?? null, connections: (await store?.list(user.id)) ?? [] }); return true;

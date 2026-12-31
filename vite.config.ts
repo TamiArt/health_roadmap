@@ -14,6 +14,9 @@ export default defineConfig({
   build: { manifest: "build-manifest.json" },
   server: {
     proxy: {
+      "/authorize": { target: "http://127.0.0.1:3000", changeOrigin: false },
+      "/oauth": { target: "http://127.0.0.1:3000", changeOrigin: false },
+      "/mcp": { target: "http://127.0.0.1:3000", changeOrigin: false },
       "/api": { target: "http://127.0.0.1:3000", changeOrigin: false },
       "/.well-known": { target: "http://127.0.0.1:3000", changeOrigin: false },
     },
