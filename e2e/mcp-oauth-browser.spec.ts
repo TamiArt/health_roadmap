@@ -32,6 +32,11 @@ test("external browser OAuth navigation, consent submission and callback complet
     await page.getByText("Connect", { exact: true }).click();
     await expect(page.getByRole("heading", { name: "Подключить ИИ к Life Maps" })).toBeVisible();
     await page.getByLabel("Электронная почта").fill(email);
+    await page.getByLabel("Пароль").fill("incorrect-password");
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Разрешить доступ" }).click();
+    await expect(page.getByRole("alert")).toContainText("Неверная электронная почта или пароль");
+    await page.getByLabel("Электронная почта").fill(email);
     await page.getByLabel("Пароль").fill(password);
     await page.getByRole("checkbox").check();
     const submitted = page.waitForResponse(response => response.url() === origin + "/authorize" && response.request().method() === "POST");

@@ -67,7 +67,20 @@ test("Worker Fetch adapter checks readiness, origin and authentication", async t
   assert.match(response.headers.get("set-cookie"), /__Host-life_maps_session=.*Secure/);
   const cookie = response.headers.get("set-cookie").split(";")[0];
   assert.equal((await call("/api/auth/me", { headers: { Cookie: cookie } })).status, 200);
-  assert.equal((await (await call("/api/mcp/connections", { headers: { Cookie: cookie } })).json()).url, origin + "/mcp");
+  const connections = await (await call("/api/mcp/connections", { headers: { Cookie: cookie } })).json();
+  assert.equal(connections.url, origin + "/mcp");
+  assert.equal(connections.frontendUrl, env.FRONTEND_ORIGIN + "/");
+  assert.equal(connections.fallbackUrl, env.FRONTEND_ORIGIN + "/mcp");
+  for (const [path, suffix] of [["/mcp/frontend", "/mcp"], ["/mcp/frontend-root", "/"]]) {
+    const challenge = await call(path, { method: "POST", headers: { Origin: "https://chatgpt.com" } });
+    assert.equal(challenge.status, 401);
+    const metadataPath = "/.well-known/oauth-protected-resource" + path;
+    const metadata = await (await call(metadataPath)).json();
+    assert.equal(metadata.resource, env.FRONTEND_ORIGIN + suffix);
+    assert.deepEqual(metadata.authorization_servers, [origin]);
+    assert.equal(challenge.headers.get("www-authenticate"), 'Bearer resource_metadata="' + env.FRONTEND_ORIGIN +
+      "/.well-known/oauth-protected-resource" + (suffix === "/" ? "" : suffix) + '"');
+  }
   assert.equal((await call("/api/auth/logout", { method: "POST", headers: { Cookie: cookie, Origin: env.FRONTEND_ORIGIN } })).status, 200);
   assert.equal((await (await call("/api/auth/me", { headers: { Cookie: cookie } })).json()).user, null);
   const login = (password) => call("/api/auth/login", { method: "POST", headers: { Origin: env.FRONTEND_ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ email: "worker@example.invalid", password }) });

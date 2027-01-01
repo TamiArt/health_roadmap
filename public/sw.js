@@ -41,6 +41,7 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin ||
+      url.pathname === "/mcp" || url.pathname === "/authorize" || url.pathname.startsWith("/oauth/") ||
       url.pathname.startsWith("/api/") || url.pathname.startsWith("/.well-known/")) return;
 
   if (request.mode === "navigate") {
