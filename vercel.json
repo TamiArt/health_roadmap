@@ -1,45 +1,8 @@
 {
   "rewrites": [
     {
-      "source": "/",
-      "has": [
-        {
-          "type": "header",
-          "key": "content-type",
-          "value": "application/json(?:;.*)?"
-        }
-      ],
-      "destination": "https://health-roadmap.plantcare-tami.workers.dev/mcp/frontend-root"
-    },
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "header",
-          "key": "accept",
-          "value": ".*(?:application/json|text/event-stream).*"
-        }
-      ],
-      "destination": "https://health-roadmap.plantcare-tami.workers.dev/mcp/frontend-root"
-    },
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "header",
-          "key": "access-control-request-method",
-          "value": "POST|GET"
-        }
-      ],
-      "destination": "https://health-roadmap.plantcare-tami.workers.dev/mcp/frontend-root"
-    },
-    {
       "source": "/mcp",
       "destination": "https://health-roadmap.plantcare-tami.workers.dev/mcp/frontend"
-    },
-    {
-      "source": "/.well-known/oauth-protected-resource",
-      "destination": "https://health-roadmap.plantcare-tami.workers.dev/.well-known/oauth-protected-resource/mcp/frontend-root"
     },
     {
       "source": "/.well-known/oauth-protected-resource/mcp",

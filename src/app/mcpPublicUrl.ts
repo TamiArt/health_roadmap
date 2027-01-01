@@ -21,3 +21,22 @@ export async function discoverMcpUrl(): Promise<string | null> {
   if (!url) throw new Error("Сервер не сообщил публичный адрес MCP.");
   return url;
 }
+
+// Never advertise the SPA root as an MCP transport, even if an older
+// Worker still returns it as frontendUrl. Prefer the dedicated Vercel
+// endpoint, with the canonical Worker endpoint as a separate alternative.
+export function selectMcpEndpoints(status: { url: string | null; frontendUrl?: string | null; fallbackUrl?: string | null }) {
+  const valid = (value?: string | null): string | null => {
+    if (!value) return null;
+    try {
+      const url = new URL(value);
+      const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+      if (url.username || url.password || url.search || url.hash ||
+        (url.protocol !== "https:" && !(local && url.protocol === "http:")) ||
+        !["/mcp", "/api/mcp"].includes(url.pathname)) return null;
+      return url.href;
+    } catch { return null; }
+  };
+  const urls = [...new Set([valid(status.frontendUrl), valid(status.fallbackUrl), valid(status.url)].filter((url): url is string => url !== null))];
+  return { url: urls[0] ?? null, fallbackUrl: urls[1] ?? null };
+}

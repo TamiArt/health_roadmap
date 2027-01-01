@@ -6,7 +6,7 @@
 - Worker: `health-roadmap`; MCP: `https://health-roadmap.plantcare-tami.workers.dev/mcp`.
 - D1: `health-roadmap-db`, UUID `814cd080-d854-4d35-8ef5-5df064227885`, binding `HEALTH_DB`.
 - `plantcare-tami` — существующий общий workers.dev subdomain аккаунта, не имя целевого Worker. Не менять его и не обращаться к другим проектам.
-- Vercel: `https://healthroadmap.vercel.app`; `vercel.json` проксирует /api/* на отдельный Worker. После merge ветки OAuth recovery Vercel также проксирует MCP root по заголовкам, /mcp и discovery. Старый Worker URL сохраняет совместимость.
+- Vercel: `https://healthroadmap.vercel.app`; `vercel.json` проксирует /api/* на отдельный Worker. Vercel также проксирует /mcp и discovery. Корень сайта — SPA; production POST на / возвращает 405. Прямой Worker /mcp сохраняется как запасной адрес.
 - Секрет `DATA_ENCRYPTION_KEY`: 32 случайных байта в hex; создан как secret_text при первом deploy. Никогда не логировать, не класть в Git, не менять при обычном deploy. Потеря ключа означает потерю доступа к зашифрованным копиям.
 
 ## Архитектура и ограничения
@@ -44,3 +44,7 @@ Worker `health-roadmap` — version `f5ec7e1a-cb92-4a7b-9d4c-dabfd9050a46`, 100%
 Без миграций и изменения существующего DATA_ENCRYPTION_KEY. Worker поддерживает OAuth-ресурсы Vercel root и /mcp по явно заданному FRONTEND_ORIGIN; proxy нельзя строить из недоверенных Host/Forwarded. Новый Worker совместим с прежним frontend. Порядок: тесты → deploy только health-roadmap → smoke Worker → merge владельцем → Vercel production deploy → smoke обоих Vercel URL. Обычный браузерный GET root должен отдавать SPA; JSON/stream/preflight root — MCP. Если клиент не отправляет заголовки, fallback /mcp.
 
 Worker обновлён из commit `4557e1c714c4d6a4c2e3e8cd9e3cbbe0fd588691`, версия `ec15c6ef-2655-4449-8de1-a391d2c6111a`, deployment `45602623-d06e-486e-818f-719a60fa8bd6`, трафик 100%. D1 и секрет сохранены. Live smoke: обычная регистрация/вход/session через Vercel, неправильный пароль 401; на старом Worker воспроизведён повторный access_denied; на новом retry 200 → 303, PKCE 200, оба alias metadata 200/challenge 401, tools/list 7, connections 200, revoke 200/401. Синтетический аккаунт и DCR client удалены, grants 0. GitHub CI 53175998577 и Vercel commit status success. PR #25 ожидает merge владельца; production root Vercel и фактическая авторизация ChatGPT ещё не проверены.
+
+## 01.01.2027 — production проверка после merge #25
+
+Vercel POST root 405, /mcp 401 с корректным OAuth challenge, metadata /mcp 200. Исправлен выбор адреса в UI, убраны root rewrites. Worker и D1 не изменены. Merge новой ветки владельцем необходим только для интерфейса; /mcp уже доступен в production.

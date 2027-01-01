@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link2 } from "lucide-react";
-import { discoverMcpUrl } from "./mcpPublicUrl";
+import { discoverMcpUrl, selectMcpEndpoints } from "./mcpPublicUrl";
 
 type Connection = { id: string; name: string; scope: string; refresh_expires: number };
 type Status = { url: string | null; frontendUrl?: string | null; fallbackUrl?: string | null; connections?: Connection[] };
@@ -25,7 +25,7 @@ export function McpConnectionsPanel({ standalone = false, accountId }: { standal
       const response = await fetch("/api/mcp/connections", { credentials: "same-origin", cache: "no-store" });
       if (!response.ok) throw new Error(response.status === 401 ? "Сессия завершена. Войдите снова для управления подключениями." : "Не удалось загрузить подключения.");
       const next = await response.json() as Status;
-      setStatus({ ...next, url: next.frontendUrl ?? next.url });
+      setStatus({ ...next, ...selectMcpEndpoints(next) });
     } catch (error) {
       // Never retain private connections after an expired session or a failed read.
       setStatus(undefined);
@@ -55,8 +55,8 @@ export function McpConnectionsPanel({ standalone = false, accountId }: { standal
           try { await navigator.clipboard.writeText(status.url!); setMessage("URL скопирован."); }
           catch { setMessage("Выделите и скопируйте URL вручную."); }
         }}>Копировать URL</button>
-        <p className="text-muted-foreground">В MCP-клиенте выберите URL сервера (Streamable HTTP), авторизацию OAuth и вставьте адрес. Войдите с почтой и паролем Life Maps и подтвердите доступ. Токен вручную не нужен.</p>
-        {status.frontendUrl && status.fallbackUrl && <p className="text-muted-foreground">Если клиент требует отдельный endpoint: <a className="underline break-all" href={status.fallbackUrl}>{status.fallbackUrl}</a>. <button type="button" className="underline" onClick={async () => {
+        <p className="text-muted-foreground">В MCP-клиенте выберите URL сервера (Streamable HTTP), авторизацию OAuth и вставьте адрес. Войдите с почтой и паролем Life Maps и подтвердите доступ. Токен вручную не нужен. Используйте адрес с /mcp, а не адрес главной страницы сайта.</p>
+        {status.fallbackUrl && <p className="text-muted-foreground">Резервный адрес MCP (прямое подключение к серверу): <a className="underline break-all" href={status.fallbackUrl}>{status.fallbackUrl}</a>. <button type="button" className="underline" onClick={async () => {
           try { await navigator.clipboard.writeText(status.fallbackUrl!); setMessage("Резервный URL скопирован."); }
           catch { setMessage("Скопируйте резервный URL вручную."); }
         }}>Копировать резервный URL</button></p>}
