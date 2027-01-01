@@ -46,3 +46,5 @@ MCP_PUBLIC_ORIGIN=https://ваш-домен
 - Ошибка пароля: повторите в новой форме. При истечении/повторе формы начните OAuth из клиента заново; разрешите cookies для домена Life Maps, не отключайте общие механизмы защиты браузера.
 - Ошибка Origin/лимита: не обходить защиту. Передать разработчику код запроса; при лимите подождать 15 минут. Не передавать пароль, authorization code, cookies, access/refresh token.
 - Приёмка: GET сайта показывает login, MCP POST root и /mcp возвращают 401, metadata resource совпадает с публичным URL, DCR → consent → callback → PKCE → tools/list → чтение/добавление → revocation. Затем проверить отображение данных в UI без очистки локального хранилища. Реальное подключение требует входа владельца.
+
+Фактическая проверка 01.01.2027: старый дефект воспроизведён в production Worker; новая версия прошла real HTTP OAuth retry, PKCE, 7 tools, отображение подключения и отзыв токена. Обе новые metadata проверены на Worker. CI 53175998577 — success, Vercel preview status success. Публичный root Vercel после merge PR #25 и авторизация пользовательского ChatGPT — отдельная приёмка. Подробности deployment в docs/cloudflare-deployment.md.
