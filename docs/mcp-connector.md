@@ -8,7 +8,7 @@ MCP_PUBLIC_ORIGIN=https://ваш-домен
 ```
 Замените пример на реальный HTTPS origin (без пути и завершающего слеша), совпадающий с доменом Caddy. Не меняйте DATABASE_PATH и DATA_ENCRYPTION_KEY. Перед включением проверьте backup и целевой сервер; другие проекты не затрагивать. Пересоберите и перезапустите только контейнер приложения по self-hosting guide. SQLite создаст дополнительные MCP-таблицы автоматически. Платные API, AI SDK и отдельная БД не используются. Инфраструктура должна быть предоставлена владельцем; бесплатный публичный хостинг не гарантируется.
 
-Для облачного Life Maps после deployment ветки: основной адрес `https://healthroadmap.vercel.app/` (MCP JSON/stream HTTP по заголовкам), универсальный endpoint `https://healthroadmap.vercel.app/mcp`. В обычном браузере основной URL показывает приложение. Worker `https://health-roadmap.plantcare-tami.workers.dev/mcp` и legacy /api/mcp сохраняются. OAuth-issuer и форма входа размещены на Worker; OAuth discovery для Vercel указывает точный resource. Если клиент не передаёт MCP-заголовки при подключении, используйте /mcp.
+Для облачного Life Maps основной MCP endpoint: `https://healthroadmap.vercel.app/mcp`. Резервный прямой Worker: `https://health-roadmap.plantcare-tami.workers.dev/mcp`. Главная страница `https://healthroadmap.vercel.app/` предназначена для приложения, production MCP POST на неё возвращает 405. OAuth-issuer и форма входа размещены на Worker; metadata обоих /mcp указывает точный resource. Legacy /api/mcp сохраняется.
 
 В приложении: **Настройки → Подключение ИИ (MCP) → Копировать URL**. В клиенте выберите URL сервера (Remote MCP Streamable HTTP), OAuth/DCR (без Tunnel и ручных ключей), вставьте `https://ваш-домен/mcp` (не URL токена). Пройдите вход на домене Life Maps и подтвердите доступ. Пароль вводится только на проверенном домене Life Maps (для облачного варианта — health-roadmap.plantcare-tami.workers.dev). Клиент получает собственные OAuth-токены, а не пароль или cookie приложения. Панель показывает активные подключения и позволяет отозвать каждое. Внешний сервис должен быть доверенным: разрешение охватывает медицинские данные взрослого и всех детских профилей.
 
@@ -42,9 +42,9 @@ MCP_PUBLIC_ORIGIN=https://ваш-домен
 
 ## Диагностика (2027-01-01)
 
-- HTML вместо MCP: проверьте URL /mcp; root требует JSON/stream HTTP. 401 без bearer и WWW-Authenticate с metadata — нормальный старт OAuth.
+- HTML или 405 вместо MCP: используйте отдельный /mcp; корень сайта не является поддерживаемым endpoint. 401 без bearer и WWW-Authenticate с metadata — нормальный старт OAuth.
 - Ошибка пароля: повторите в новой форме. При истечении/повторе формы начните OAuth из клиента заново; разрешите cookies для домена Life Maps, не отключайте общие механизмы защиты браузера.
 - Ошибка Origin/лимита: не обходить защиту. Передать разработчику код запроса; при лимите подождать 15 минут. Не передавать пароль, authorization code, cookies, access/refresh token.
-- Приёмка: GET сайта показывает login, MCP POST root и /mcp возвращают 401, metadata resource совпадает с публичным URL, DCR → consent → callback → PKCE → tools/list → чтение/добавление → revocation. Затем проверить отображение данных в UI без очистки локального хранилища. Реальное подключение требует входа владельца.
+- Приёмка: GET сайта показывает login, MCP POST /mcp возвращает 401, metadata resource совпадает с публичным URL, DCR → consent → callback → PKCE → tools/list → чтение/добавление → revocation. Затем проверить отображение данных в UI без очистки локального хранилища. Реальное подключение требует входа владельца.
 
 Фактическая проверка 01.01.2027: старый дефект воспроизведён в production Worker; новая версия прошла real HTTP OAuth retry, PKCE, 7 tools, отображение подключения и отзыв токена. Обе новые metadata проверены на Worker. CI 53175998577 — success, Vercel preview status success. Публичный root Vercel после merge PR #25 и авторизация пользовательского ChatGPT — отдельная приёмка. Подробности deployment в docs/cloudflare-deployment.md.
