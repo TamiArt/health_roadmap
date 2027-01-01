@@ -19,7 +19,7 @@
 
 - База main `51ec7cd` (PR #25 слит). Production POST `https://healthroadmap.vercel.app/` с JSON и Accept JSON/SSE возвращает 405; это SPA, не надёжный транспорт. POST `https://healthroadmap.vercel.app/mcp` и прямой Worker /mcp возвращают 401 с корректным WWW-Authenticate; оба resource metadata возвращают точные URL и issuer Worker.
 - Основной адрес в UI: `https://healthroadmap.vercel.app/mcp`, резервный: `https://health-roadmap.plantcare-tami.workers.dev/mcp`. Выбор валидирует схему/путь, отклоняет root, сохраняет legacy API/локальную разработку, не зависит от устаревшего frontendUrl Worker. Удалены ненадёжные root rewrites; обычная главная страница остаётся SPA. Worker, D1, секреты, существующие подключения и main не изменены. OAuth и его защиту не ослаблять.
-- Локально typecheck, structure, unit/API/ops и build успешно; добавлен тест выбора URL и браузерный сценарий копирования обоих адресов. CI новой ветки и реальная авторизация ChatGPT остаются gates.
+- Локально: 110 frontend, 33 server, 4 ops, typecheck, structure, build успешно. Добавлен тест выбора URL и браузерный сценарий копирования обоих адресов. Реальный smoke Vercel /mcp: регистрация 201, DCR 201, consent 200/303, token 200, initialize 200, tools/list 200 (7), connections 200, revoke 200, повтор 401. Синтетический аккаунт, клиент и grants удалены (0). PR [#26](https://github.com/TamiArt/health_roadmap/pull/26), code commit `9ed3cd064fc1b51b7c6c4a53fa4b0ad6f562d201`. CI новой ветки и реальная авторизация личного ChatGPT остаются gates.
 
 ## Исторический рабочий статус на 2027-01-01 — восстановление OAuth и адрес Vercel
 

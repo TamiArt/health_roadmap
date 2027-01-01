@@ -48,3 +48,5 @@ Worker обновлён из commit `4557e1c714c4d6a4c2e3e8cd9e3cbbe0fd588691`, 
 ## 01.01.2027 — production проверка после merge #25
 
 Vercel POST root 405, /mcp 401 с корректным OAuth challenge, metadata /mcp 200. Исправлен выбор адреса в UI, убраны root rewrites. Worker и D1 не изменены. Merge новой ветки владельцем необходим только для интерфейса; /mcp уже доступен в production.
+
+Реальный smoke публичного Vercel /mcp: DCR 201, consent 303, PKCE 200, initialize 200, tools/list 200 (7), connections 200, revoke 200/401. Тестовые аккаунт, клиент и grants удалены. PR #26; индивидуальное подключение ChatGPT требует пользователя.
