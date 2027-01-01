@@ -2,10 +2,7 @@ import { createHash } from "node:crypto";
 import { hashJson, isOperationId, loadAccountData, saveAccountData } from "../account-data.mjs";
 import { validateBackupPayload } from "../backup-validation.mjs";
 
-const collections = ["currentTracking", "healthEvents", "healthMonitoring", "labResultEntries", "labMeasurements", "labUploads",
-  "labCustomTests", "gynecologyLabUploads", "gynecologyLabMeasurements", "gynecologyLabCustomTests",
-  "urologyLabUploads", "urologyLabMeasurements", "urologyLabCustomTests", "ultrasoundRecords", "vaccineRecords",
-  "vaccineStatuses", "calendarEvents", "toothData"];
+import { collections, adultOnlyCollections, dashboardTool, healthDashboard } from "./dashboard.mjs";
 export class HealthToolError extends Error {}
 const fail = message => { throw new HealthToolError(message); };
 const str = (value, max, required = true) => {
@@ -20,6 +17,7 @@ const date = { type: "string", format: "date" };
 const page = { type: "integer", minimum: 0, maximum: 100000 };
 const docs = { type: "array", maxItems: 3, items: obj({ name: text(255), mimeType: { enum: ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"] }, base64: { type: "string" } }) };
 const tools = [
+  dashboardTool,
   { name: "list_profiles", description: "List adult and child profiles in the authorized account. Only synchronized server data is visible.", inputSchema: obj({}) },
   { name: "list_health_records", description: "Read a page of health records for one profile and collection. Document bytes omitted.", inputSchema: obj({ profile, collection: { enum: collections }, offset: page }, ["profile", "collection"]) },
   { name: "read_health_document", description: "Read an original medical attachment by document ID in base64 chunks. Request only with user permission.", inputSchema: obj({ profile, collection: { enum: ["labUploads", "gynecologyLabUploads", "urologyLabUploads", "labResultEntries", "ultrasoundRecords", "vaccineRecords"] }, documentId: text(200), offset: { type: "integer", minimum: 0 } }, ["profile", "collection", "documentId"]) },
@@ -27,7 +25,7 @@ const tools = [
   { name: "append_health_event", description: "Add a confirmed medical event, not a generated diagnosis. Never overwrites records.", inputSchema: obj({ profile, operationId: op, date, kind: { enum: ["operation", "fracture", "injury", "hospitalization", "diagnosis", "procedure", "other"] }, title: text(120), description: text(1000), facility: text(160) }) },
   { name: "append_lab_result", description: "Add a confirmed lab report and optional original PDF/image documents.", inputSchema: obj({ profile, operationId: op, date, testName: text(120), notes: text(1000), indicators: { type: "array", minItems: 1, maxItems: 100, items: obj({ name: text(100), value: { type: "number" }, unit: text(24), referenceRange: text(60) }, ["name", "value", "unit"]) }, documents: docs }, ["profile", "operationId", "date", "testName", "notes", "indicators"]) },
   { name: "append_ultrasound", description: "Add a confirmed ultrasound report with optional original PDF/image attachments.", inputSchema: obj({ profile, operationId: op, date, type: text(120), doctorSurname: text(100), result: text(5000), documents: docs }, ["profile", "operationId", "date", "type", "doctorSurname", "result"]) },
-].map(tool => ({ ...tool, annotations: { readOnlyHint: tool.name.startsWith("list_") || tool.name.startsWith("read_"), destructiveHint: false, idempotentHint: true, openWorldHint: false } }));
+].map(tool => ({ ...tool, annotations: { readOnlyHint: tool.name === dashboardTool.name || tool.name.startsWith("list_") || tool.name.startsWith("read_"), destructiveHint: false, idempotentHint: true, openWorldHint: false } }));
 
 export function availableTools(scope) {
   return tools.filter(tool => tool.annotations.readOnlyHint || scope.split(" ").includes("health:write"));
@@ -36,7 +34,7 @@ export function availableTools(scope) {
 function recordKey(records, id, collection) {
   if (!collections.includes(collection)) fail("Unknown collection.");
   if (id === "adult") return collection === "toothData" ? "adultToothData" : collection;
-  if (collection === "currentTracking") fail("Current tracking is available only for the adult profile.");
+  if (adultOnlyCollections.has(collection)) fail("This collection is available only for the adult profile.");
   if (typeof id !== "string" || !records.children?.some(child => child.id === id)) fail("Unknown profile.");
   return `childHealth:${id}:${collection}`;
 }
@@ -86,6 +84,7 @@ export async function callHealthTool({ database, encryptionKey, grant, name, arg
       Object.keys(args).some(key => !Object.hasOwn(definition.inputSchema.properties, key))) fail("Invalid arguments.");
   const current = await loadAccountData(database, grant.user_id, encryptionKey);
   const records = current.payload?.records ?? {};
+  if (name === dashboardTool.name) return healthDashboard(current, records, recordKey);
   if (name === "list_profiles") return { revision: current.revision, profiles: [{ id: "adult", name: "Adult" },
     ...(records.children ?? []).map(({ id, name }) => ({ id, name }))] };
   if (name === "list_health_records") {

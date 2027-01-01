@@ -3,6 +3,7 @@ import { McpStore } from "./store.mjs";
 import { createOAuth, LEGACY_MCP_PATH, mcpPaths, FRONTEND_MCP_PATH, FRONTEND_ROOT_PATH, isOAuthPath, isMetadataPath, isAuthorizationPath } from "./oauth.mjs";
 import { body, json } from "./http.mjs";
 import { protocolOrigin } from "./origin.mjs";
+import { dashboardResource, readDashboardResource, dashboardTool } from "./dashboard.mjs";
 import { availableTools, callHealthTool, HealthToolError } from "./records.mjs";
 
 const versions = ["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -62,8 +63,12 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, fronten
     let response;
     if (rpc.method === "initialize") {
       response = result(rpc.id, { protocolVersion: versions.includes(rpc.params?.protocolVersion) ? rpc.params.protocolVersion : versions[0],
-        capabilities: { tools: {} }, serverInfo: { name: "life-maps-health", version: "1.0.0" },
+        capabilities: { tools: {}, resources: {} }, serverInfo: { name: "life-maps-health", version: "1.0.0" },
         instructions: "Only use confirmed user-provided medical facts. Ask permission before writing. Do not infer diagnoses or missing lab values. Reads contain only synchronized account data." });
+    } else if (rpc.method === "resources/list") response = result(rpc.id, { resources: [dashboardResource] });
+    else if (rpc.method === "resources/read") {
+      const resource = readDashboardResource(rpc.params?.uri);
+      response = resource ? result(rpc.id, resource) : error(rpc.id, -32002, "Resource not found");
     } else if (rpc.method === "ping") response = result(rpc.id, {});
     else if (rpc.method === "tools/list") response = result(rpc.id, { tools: availableTools(grant.scope) });
     else if (rpc.method === "tools/call") {
@@ -72,7 +77,8 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, fronten
         const active = await store.access(hashSessionToken(match[1]));
         if (!active) { json(res, 401, { error: "invalid_token" }, { "WWW-Authenticate": `Bearer resource_metadata="${oauth.resourceMetadata(path)}"` }); return true; }
         const data = await callHealthTool({ database, encryptionKey, grant: active, name: rpc.params?.name, args: rpc.params?.arguments ?? {} });
-        response = result(rpc.id, { content: [{ type: "text", text: JSON.stringify(data) }] });
+        response = result(rpc.id, { content: [{ type: "text", text: JSON.stringify(data) }],
+          ...(rpc.params?.name === dashboardTool.name ? { structuredContent: data } : {}) });
       } catch (cause) {
         // Do not leak SQLite details or raw health data in internal errors.
         const message = cause instanceof HealthToolError ? cause.message : "Health operation failed.";
