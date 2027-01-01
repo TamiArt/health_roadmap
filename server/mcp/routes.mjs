@@ -1,6 +1,6 @@
 import { hashSessionToken } from "../security.mjs";
 import { McpStore } from "./store.mjs";
-import { createOAuth, MCP_PATH, LEGACY_MCP_PATH, isOAuthPath, isMetadataPath, isAuthorizationPath } from "./oauth.mjs";
+import { createOAuth, LEGACY_MCP_PATH, mcpPaths, FRONTEND_MCP_PATH, FRONTEND_ROOT_PATH, isOAuthPath, isMetadataPath, isAuthorizationPath } from "./oauth.mjs";
 import { body, json } from "./http.mjs";
 import { protocolOrigin } from "./origin.mjs";
 import { availableTools, callHealthTool, HealthToolError } from "./records.mjs";
@@ -9,7 +9,7 @@ const versions = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const result = (id, value) => ({ jsonrpc: "2.0", id, result: value });
 const error = (id, code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
 
-export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLimited, store: providedStore }) {
+export function createMcpRoutes({ database, encryptionKey, publicOrigin, frontendOrigin, rateLimited, store: providedStore }) {
   let origin;
   if (publicOrigin) {
     const url = new URL(publicOrigin);
@@ -19,22 +19,22 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLim
     }
     origin = url.origin;
   }
+  if (frontendOrigin) {
+    const url = new URL(frontendOrigin);
+    if (url.origin !== frontendOrigin || url.protocol !== "https:") throw new Error("FRONTEND_ORIGIN must be an HTTPS origin.");
+  }
   const store = origin ? (providedStore ?? new McpStore(database.database)) : null;
-  const oauth = store ? createOAuth({ database, store, origin, rateLimited }) : null;
+  const oauth = store ? createOAuth({ database, store, origin, frontendOrigin, rateLimited }) : null;
   async function publicRoute(req, res, url) {
     const path = url.pathname;
-    if (![MCP_PATH, LEGACY_MCP_PATH].includes(path) && !isOAuthPath(path) && !isMetadataPath(path)) return false;
-    if (!oauth) { json(res, 404, { error: "MCP is not configured" }); return true; }
+    if (!mcpPaths.includes(path) && !isOAuthPath(path) && !isMetadataPath(path)) return false;
+    if (!oauth || (!frontendOrigin && [FRONTEND_MCP_PATH, FRONTEND_ROOT_PATH].includes(path))) { json(res, 404, { error: "MCP is not configured" }); return true; }
     // Match JARVI's exact ChatGPT Origin allowlist for bearer-token
     // protocol endpoints; never extend it to the password/consent form.
-    if (isAuthorizationPath(path)) {
-      if (req.method !== "GET" && req.headers.origin !== origin) {
-        json(res, 403, { error: "Origin rejected" }); return true;
-      }
-    } else {
+    if (!isAuthorizationPath(path)) {
       const metadata = isMetadataPath(path);
       const methods = metadata ? ["GET"] : isOAuthPath(path) ? ["POST"] : ["GET", "POST"];
-      const accepted = protocolOrigin(req, res, origin, methods);
+      const accepted = protocolOrigin(req, res, origin, methods, frontendOrigin);
       if (!accepted && !(metadata && req.method === "GET")) {
         json(res, 403, { error: "Origin rejected" }); return true;
       }
@@ -86,7 +86,7 @@ export function createMcpRoutes({ database, encryptionKey, publicOrigin, rateLim
     if (url.pathname !== LEGACY_MCP_PATH + "/connections") return false;
     if (!user) { json(res, 401, { error: "Login required" }); return true; }
     if (req.method === "GET") {
-      json(res, 200, { url: oauth?.resource ?? null, connections: (await store?.list(user.id)) ?? [] }); return true;
+      json(res, 200, { url: oauth?.resource ?? null, frontendUrl: oauth?.frontendResource ?? null, fallbackUrl: oauth?.fallbackResource ?? null, connections: (await store?.list(user.id)) ?? [] }); return true;
     }
     if (req.method === "DELETE" && store) {
       const id = url.searchParams.get("id");

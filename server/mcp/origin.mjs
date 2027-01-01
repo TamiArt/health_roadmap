@@ -4,9 +4,9 @@ const chatOrigins = new Set(["https://chatgpt.com", "https://chat.openai.com"]);
 const allowedHeaders = ["Authorization", "Content-Type", "Accept", "MCP-Protocol-Version", "MCP-Session-Id", "Last-Event-ID"];
 const allowedHeaderNames = new Set(allowedHeaders.map(header => header.toLowerCase()));
 
-export function protocolOrigin(req, res, publicOrigin, methods) {
+export function protocolOrigin(req, res, publicOrigin, methods, frontendOrigin) {
   const origin = req.headers.origin;
-  const allowed = typeof origin === "string" && (origin === publicOrigin || chatOrigins.has(origin));
+  const allowed = typeof origin === "string" && (origin === publicOrigin || origin === frontendOrigin || chatOrigins.has(origin));
   // Metadata is public and can be viewed via cross-origin navigation, but
   // only trusted origins may read it from JavaScript using CORS.
   if (!allowed && origin !== undefined) return false;

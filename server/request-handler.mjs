@@ -72,10 +72,11 @@ function clearSessionCookie(secure) {
 }
 
 export function createRequestHandler({ database, encryptionKey, secureCookies, mcpPublicOrigin, mcpStore, registrationRateLimit = 5, frontendOrigin, serveStatic, rateLimited = createRateLimiter() }) {
-  const mcp = createMcpRoutes({ database, encryptionKey, publicOrigin: mcpPublicOrigin, rateLimited, store: mcpStore });
+  const mcp = createMcpRoutes({ database, encryptionKey, publicOrigin: mcpPublicOrigin, frontendOrigin, rateLimited, store: mcpStore });
 
   return async (request, response) => {
     const requestId = randomUUID();
+    request.requestId = requestId;
     const requestStartedAt = performance.now();
     response.setHeader("X-Request-Id", requestId);
     response.on("finish", () => {
