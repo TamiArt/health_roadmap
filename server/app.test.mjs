@@ -72,7 +72,7 @@ describe("self-hosted account API", () => {
       const response = await fetch(`http://127.0.0.1:${secureServer.address().port}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: "secure@example.com", password: "secure-test-password-123" }),
+        body: JSON.stringify({ email: "secure@example.com", password: "secure-test-password-123", age: 37 }),
       });
       assert.equal(response.status, 201);
       assert.match(response.headers.get("set-cookie"), /^__Host-life_maps_session=/);
@@ -88,7 +88,7 @@ describe("self-hosted account API", () => {
     const response = await request("/api/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "  OWNER@Example.com ", password: "a-secure-password-123" }),
+      body: JSON.stringify({ email: "  OWNER@Example.com ", password: "a-secure-password-123", age: 37 }),
     });
     assert.equal(response.status, 201);
     assert.equal((await response.json()).user.email, "owner@example.com");
@@ -99,7 +99,7 @@ describe("self-hosted account API", () => {
   it("rejects duplicate accounts and weak passwords", async () => {
     const duplicate = await request("/api/auth/register", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "owner@example.com", password: "a-secure-password-123" }),
+      body: JSON.stringify({ email: "owner@example.com", password: "a-secure-password-123", age: 37 }),
     });
     assert.equal(duplicate.status, 409);
 
@@ -118,7 +118,7 @@ describe("self-hosted account API", () => {
 
     const ownerLogin = await request("/api/auth/login", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "owner@example.com", password: "a-secure-password-123" }),
+      body: JSON.stringify({ email: "owner@example.com", password: "a-secure-password-123", age: 37 }),
     });
     assert.equal(ownerLogin.status, 200);
     const ownerCookie = cookieFrom(ownerLogin);
@@ -143,7 +143,7 @@ describe("self-hosted account API", () => {
 
     const secondRegistration = await request("/api/auth/register", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "second@example.com", password: "another-secure-password" }),
+      body: JSON.stringify({ email: "second@example.com", password: "another-secure-password", age: 37 }),
     });
     const secondCookie = cookieFrom(secondRegistration);
     const secondData = await request("/api/data", { headers: { Cookie: secondCookie } });
@@ -155,7 +155,7 @@ describe("self-hosted account API", () => {
   it("rejects stale writes rather than silently overwriting another device's data", async () => {
     const login = await request("/api/auth/login", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "owner@example.com", password: "a-secure-password-123" }),
+      body: JSON.stringify({ email: "owner@example.com", password: "a-secure-password-123", age: 37 }),
     });
     const cookie = cookieFrom(login);
     const update = await request("/api/data", {
@@ -177,7 +177,7 @@ describe("self-hosted account API", () => {
   it("rejects invalid backups without changing the stored revision", async () => {
     const login = await request("/api/auth/login", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "owner@example.com", password: "a-secure-password-123" }),
+      body: JSON.stringify({ email: "owner@example.com", password: "a-secure-password-123", age: 37 }),
     });
     const cookie = cookieFrom(login);
     const invalid = await request("/api/data", {
@@ -195,7 +195,7 @@ describe("self-hosted account API", () => {
   it("deduplicates repeated operations and exposes an append-only change log", async () => {
     const registration = await request("/api/auth/register", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "journal@example.com", password: "a-secure-password-123" }),
+      body: JSON.stringify({ email: "journal@example.com", password: "a-secure-password-123", age: 37 }),
     });
     const cookie = cookieFrom(registration);
     const operationId = "00000000-0000-4000-8000-000000000099";
@@ -223,7 +223,7 @@ describe("self-hosted account API", () => {
     const response = await request("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: "https://attacker.example" },
-      body: JSON.stringify({ email: "owner@example.com", password: "a-secure-password-123" }),
+      body: JSON.stringify({ email: "owner@example.com", password: "a-secure-password-123", age: 37 }),
     });
     assert.equal(response.status, 403);
   });
@@ -231,7 +231,7 @@ describe("self-hosted account API", () => {
   it("logs out and invalidates the server-side session", async () => {
     const login = await request("/api/auth/login", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "owner@example.com", password: "a-secure-password-123" }),
+      body: JSON.stringify({ email: "owner@example.com", password: "a-secure-password-123", age: 37 }),
     });
     const cookie = cookieFrom(login);
     const logout = await request("/api/auth/logout", { method: "POST", headers: { Cookie: cookie } });
