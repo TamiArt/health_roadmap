@@ -90,6 +90,8 @@ function AccountForm({ onAuthenticated }: { onAuthenticated: (session: Session) 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [age, setAge] = useState("");
+  const [needsAge, setNeedsAge] = useState(false);
+  const [pendingAccount, setPendingAccount] = useState<Account | null>(null);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +101,16 @@ function AccountForm({ onAuthenticated }: { onAuthenticated: (session: Session) 
     setBusy(true);
     setError(null);
     try {
+      if (needsAge && pendingAccount) {
+        const response = await fetch("/api/auth/profile", { method: "PATCH", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ age: Number(age) }) });
+        if (!response.ok) throw new Error(await readApiError(response));
+        const account = await readSession();
+        if (!account || account.age === null || account.age === undefined) throw new Error("Не удалось сохранить возраст профиля.");
+        const activation = await activateAccountWorkspace(account.id, claimGuest);
+        onAuthenticated({ account, conflicts: activation.conflicts });
+        return;
+      }
       const response = await fetch(`/api/auth/${mode}`, {
         method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password, ...(mode === "register" ? { age: Number(age) } : {}) }),
@@ -107,6 +119,12 @@ function AccountForm({ onAuthenticated }: { onAuthenticated: (session: Session) 
       // Verify that the browser actually holds the server session before opening data.
       const account = await readSession();
       if (!account) throw new Error("Не удалось подтвердить сессию. Повторите вход.");
+      if (account.age === null || account.age === undefined) {
+        setPendingAccount(account);
+        setNeedsAge(true);
+        setAge("");
+        return;
+      }
       const activation = await activateAccountWorkspace(account.id, claimGuest);
       onAuthenticated({ account, conflicts: activation.conflicts });
     } catch (cause) {
@@ -117,7 +135,7 @@ function AccountForm({ onAuthenticated }: { onAuthenticated: (session: Session) 
   return <>
     <div className="flex rounded-lg bg-muted/60 p-1">
       {(["login", "register"] as const).map(value => <button key={value} type="button" disabled={busy} aria-pressed={mode === value}
-        onClick={() => { setMode(value); setPassword(""); setAge(""); setVisible(false); setError(null); }}
+        onClick={() => { setMode(value); setPassword(""); setAge(""); setNeedsAge(false); setPendingAccount(null); setVisible(false); setError(null); }}
         className={`min-h-10 flex-1 rounded-md px-2 text-sm ${mode === value ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}>{value === "login" ? "Вход" : "Регистрация"}</button>)}
     </div>
     <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
@@ -125,7 +143,7 @@ function AccountForm({ onAuthenticated }: { onAuthenticated: (session: Session) 
         <span>Электронная почта</span>
         <input type="email" autoComplete="email" required maxLength={254} disabled={busy} value={email} onChange={event => setEmail(event.target.value)} className="min-h-11 w-full rounded-lg border border-border bg-background px-3 outline-none focus-visible:ring-2 focus-visible:ring-primary" />
       </label>
-      {mode === "register" && <label className="block space-y-1 text-sm"><span>Сколько вам лет?</span><input aria-label="Возраст при регистрации" type="number" min={0} max={120} step={1} required disabled={busy} value={age} onChange={event => setAge(event.target.value)} placeholder="Возраст" className="min-h-11 w-full rounded-lg border border-border bg-background px-3 outline-none focus-visible:ring-2 focus-visible:ring-primary"/><span className="block text-xs text-muted-foreground">Возраст нужен для формирования персонального списка профилактических обследований.</span></label>}
+      {(mode === "register" || needsAge) && <label className="block space-y-1 text-sm"><span>{needsAge ? "Укажите возраст профиля" : "Сколько вам лет?"}</span><input aria-label="Возраст при регистрации" type="number" min={0} max={120} step={1} required disabled={busy} value={age} onChange={event => setAge(event.target.value)} placeholder="Возраст" className="min-h-11 w-full rounded-lg border border-border bg-background px-3 outline-none focus-visible:ring-2 focus-visible:ring-primary"/><span className="block text-xs text-muted-foreground">Возраст нужен для формирования персонального списка профилактических обследований.</span></label>}
       <div className="space-y-1">
         <label htmlFor="account-password" className="text-sm">Пароль {mode === "register" ? "(не менее 12 символов)" : ""}</label>
         <div className="relative">
@@ -137,6 +155,7 @@ function AccountForm({ onAuthenticated }: { onAuthenticated: (session: Session) 
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <button type="submit" disabled={busy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50"><LogIn size={16} /> {busy ? "Подождите…" : mode === "register" ? "Создать аккаунт" : "Войти"}</button>
       {mode === "register" && <p className="text-xs text-muted-foreground">Подтверждение почты и восстановление пароля пока недоступны.</p>}
+      {needsAge && <p className="text-xs text-muted-foreground">Для уже существующего аккаунта возраст нужен, чтобы показать подходящие возрастные этапы профилактики.</p>}
     </form>
   </>;
 }
