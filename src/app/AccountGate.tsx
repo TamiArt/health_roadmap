@@ -3,7 +3,7 @@ import { Eye, EyeOff, LockKeyhole, LogIn } from "lucide-react";
 import { activateAccountWorkspace } from "./accountSync";
 import { setStorageScope } from "./storage";
 
-export type Account = { id: string; email: string; createdAt: string };
+export type Account = { id: string; email: string; createdAt: string; age: number | null };
 type Session = { account: Account; conflicts: string[] };
 type GateState = { status: "checking" | "guest" | "unavailable" } | { status: "authenticated"; session: Session };
 
@@ -20,7 +20,7 @@ async function readSession(): Promise<Account | null> {
   if (response.status === 401) return null;
   if (!response.ok) throw new Error(await readApiError(response));
   const { user } = await response.json() as { user: Account | null };
-  if (user !== null && (!user || typeof user.id !== "string" || typeof user.email !== "string")) throw new Error("Некорректный ответ сервера.");
+  if (user !== null && (!user || typeof user.id !== "string" || typeof user.email !== "string" || (user.age !== null && user.age !== undefined && (!Number.isInteger(user.age) || user.age < 0 || user.age > 120)))) throw new Error("Некорректный ответ сервера.");
   return user;
 }
 
@@ -89,6 +89,7 @@ function AccountForm({ onAuthenticated }: { onAuthenticated: (session: Session) 
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [age, setAge] = useState("");
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,7 +101,7 @@ function AccountForm({ onAuthenticated }: { onAuthenticated: (session: Session) 
     try {
       const response = await fetch(`/api/auth/${mode}`, {
         method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...(mode === "register" ? { age: Number(age) } : {}) }),
       });
       if (!response.ok) throw new Error(await readApiError(response));
       // Verify that the browser actually holds the server session before opening data.
@@ -116,7 +117,7 @@ function AccountForm({ onAuthenticated }: { onAuthenticated: (session: Session) 
   return <>
     <div className="flex rounded-lg bg-muted/60 p-1">
       {(["login", "register"] as const).map(value => <button key={value} type="button" disabled={busy} aria-pressed={mode === value}
-        onClick={() => { setMode(value); setPassword(""); setVisible(false); setError(null); }}
+        onClick={() => { setMode(value); setPassword(""); setAge(""); setVisible(false); setError(null); }}
         className={`min-h-10 flex-1 rounded-md px-2 text-sm ${mode === value ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}>{value === "login" ? "Вход" : "Регистрация"}</button>)}
     </div>
     <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
@@ -124,6 +125,7 @@ function AccountForm({ onAuthenticated }: { onAuthenticated: (session: Session) 
         <span>Электронная почта</span>
         <input type="email" autoComplete="email" required maxLength={254} disabled={busy} value={email} onChange={event => setEmail(event.target.value)} className="min-h-11 w-full rounded-lg border border-border bg-background px-3 outline-none focus-visible:ring-2 focus-visible:ring-primary" />
       </label>
+      {mode === "register" && <label className="block space-y-1 text-sm"><span>Сколько вам лет?</span><input aria-label="Возраст при регистрации" type="number" min={0} max={120} step={1} required disabled={busy} value={age} onChange={event => setAge(event.target.value)} placeholder="Возраст" className="min-h-11 w-full rounded-lg border border-border bg-background px-3 outline-none focus-visible:ring-2 focus-visible:ring-primary"/><span className="block text-xs text-muted-foreground">Возраст нужен для формирования персонального списка профилактических обследований.</span></label>}
       <div className="space-y-1">
         <label htmlFor="account-password" className="text-sm">Пароль {mode === "register" ? "(не менее 12 символов)" : ""}</label>
         <div className="relative">
