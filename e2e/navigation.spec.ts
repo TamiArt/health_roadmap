@@ -544,7 +544,7 @@ test("exports a backup and restores data from a validated backup", async ({ page
   const restoredLabsPanel = page.getByRole("tabpanel", { name: "Анализы" });
   await page.getByRole("tab", { name: "Анализы" }).click();
   await expect(restoredLabsPanel).toBeVisible();
-  const restoredBirthStage = restoredLabsPanel.getByTestId("lab-stage-birth");
+  const restoredBirthStage = restoredLabsPanel.getByTestId("lab-stage-base");
   await restoredBirthStage.getByRole("button", { name: /Базовые — при рождении/ }).click();
   await expect(restoredBirthStage.getByRole("button", { name: /Базовые — при рождении/ })).toHaveAttribute("aria-expanded", "true");
   await expect(restoredBirthStage.getByTestId("lab-test-b1").getByText("A(II) Rh+", { exact: true })).toBeVisible();
