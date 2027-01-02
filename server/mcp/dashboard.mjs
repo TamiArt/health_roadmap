@@ -26,8 +26,8 @@ const definitions = [
 export const collections = definitions.map(([id]) => id);
 export const adultOnlyCollections = new Set(["currentTracking", "preventiveChecklist"]);
 export const dashboardTool = {
-  name: "get_health_dashboard", title: "Дашборд здоровья",
-  description: "Open an interactive dashboard in chat for all synchronized health collections and adult/child profiles. Use for requests to show all health data, lab results, or the health dashboard. Counts are stored entries/groups, not diagnoses. Read-only; navigate pages using list_health_records.",
+  name: "get_health_dashboard", title: "Открыть приложение Life Maps в чате",
+  description: "Open the interactive Life Maps health dashboard directly inside the AI conversation (MCP Apps UI). Use this tool whenever the user asks to open/show the app, dashboard, health overview, lab results, or browse health records. The embedded app supports adult/child profile switching, health-section navigation, paginated records and refresh. Counts are stored entries/groups, not diagnoses. Read-only; all data comes from the authorized synchronized account. If the host cannot render MCP Apps, return the structured summary as text.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   outputSchema: { type: "object", properties: {
     revision: { type: ["integer", "null"] }, updatedAt: { type: ["string", "null"] },
@@ -53,7 +53,8 @@ export function healthDashboard(current, records, recordKey) {
   })) };
 }
 
-export const dashboardResource = { uri: DASHBOARD_URI, name: "Дашборд здоровья Life Maps", mimeType };
+export const dashboardResource = { uri: DASHBOARD_URI, name: "Приложение Life Maps — дашборд здоровья",
+  description: "Встраиваемый интерактивный интерфейс медицинских данных в чате ИИ.", mimeType };
 export function readDashboardResource(uri) {
   if (uri !== DASHBOARD_URI) return null;
   return { contents: [{ ...dashboardResource, text: dashboardHtml,
