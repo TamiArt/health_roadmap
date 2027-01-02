@@ -5,7 +5,7 @@ function mountDashboard() {
   const byId = id => document.getElementById(id);
   const status = byId("status"), sections = byId("sections"), profileSelect = byId("profile"), rows = byId("records");
   let summary, selected, currentProfile, offset = 0, nextOffset = null, serial = 0, requestId = 0;
-  let pending = new Map(), ready = false, queuedResult, history = [];
+  let pending = new Map(), ready = false, queuedResult, history = [], hostContext = {};
   function send(method, params, id) {
     window.parent.postMessage({ jsonrpc: "2.0", method, params, ...(id === undefined ? {} : { id }) }, "*");
   }
@@ -44,6 +44,16 @@ function mountDashboard() {
       }
     }
     return list;
+  }
+  function applyHostContext(context = {}) {
+    hostContext = context;
+    const theme = context.theme === "dark" ? "dark" : context.theme === "light" ? "light" : null;
+    if (theme) document.documentElement.style.colorScheme = theme;
+    const dimensions = context.containerDimensions;
+    if (dimensions?.maxHeight) document.documentElement.style.maxHeight = dimensions.maxHeight + "px";
+    if (dimensions?.height) document.documentElement.style.height = dimensions.height + "px";
+    if (dimensions?.width) document.documentElement.style.width = dimensions.width + "px";
+    if (dimensions?.maxWidth) document.documentElement.style.maxWidth = dimensions.maxWidth + "px";
   }
   function updateControls() {
     byId("prev").disabled = history.length === 0;
@@ -102,6 +112,10 @@ function mountDashboard() {
       if (m.error) p.reject(m.error); else p.resolve(m.result);
     } else if (m.method === "ui/notifications/tool-result") {
       if (ready) updateSummary(m.params); else queuedResult = m.params;
+    } else if (m.method === "ui/notifications/host-context-changed") {
+      applyHostContext(m.params ?? {});
+    } else if (m.method === "ui/notifications/tool-input") {
+      status.textContent = "Обновляю данные дашборда…";
     }
   });
   profileSelect.addEventListener("change", selectProfile);
@@ -109,13 +123,26 @@ function mountDashboard() {
   byId("next").addEventListener("click", () => { if (nextOffset !== null) { history.push(offset); load(nextOffset); } });
   byId("retry").addEventListener("click", () => load(offset));
   byId("refresh").addEventListener("click", async () => {
+    status.textContent = "Обновляю сводку…";
     try { updateSummary(await rpc("tools/call", { name:"get_health_dashboard", arguments:{} })); }
     catch { status.textContent = "Не удалось обновить сводку."; }
   });
-  rpc("ui/initialize", { appInfo: { name:"life-maps-health-dashboard", version:"1.0.0" }, appCapabilities:{}, protocolVersion:"2026-01-26" })
-    .then(() => { ready = true; send("ui/notifications/initialized", {}); if (queuedResult) updateSummary(queuedResult); })
+  byId("expand").addEventListener("click", async () => {
+    if (!hostContext.availableDisplayModes?.includes("fullscreen")) return;
+    try { await rpc("ui/request-display-mode", { mode: "fullscreen" }); }
+    catch { status.textContent = "Полноэкранный режим недоступен в этом чате."; }
+  });
+  rpc("ui/initialize", { appInfo: { name:"life-maps-health-dashboard", version:"1.1.0" },
+    appCapabilities:{ availableDisplayModes:["inline","fullscreen"] }, protocolVersion:"2026-01-26" })
+    .then(result => {
+      ready = true;
+      applyHostContext(result?.hostContext ?? {});
+      byId("expand").hidden = !hostContext.availableDisplayModes?.includes("fullscreen");
+      send("ui/notifications/initialized", {});
+      if (queuedResult) updateSummary(queuedResult);
+    })
     .catch(() => { status.textContent = "Интерфейс MCP Apps недоступен. Запросите данные текстом в чате."; });
 }
 export const dashboardHtml = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Здоровье — Life Maps</title><style>
 :root{color-scheme:light dark;font:14px system-ui;--border:rgba(127,127,127,.32)}*{box-sizing:border-box}body{margin:0;padding:16px;color:CanvasText;background:Canvas}h1{font-size:22px;margin:0 0 8px}h2{font-size:17px;margin:0 0 8px}h3{font-size:12px;margin:12px 0 4px;opacity:.8}button,select{font:inherit;border:1px solid var(--border);border-radius:8px;background:Canvas;color:CanvasText;padding:8px;cursor:pointer}button:disabled{opacity:.45;cursor:default}button[aria-pressed=true]{background:#29615d;color:white}button:focus-visible,select:focus-visible{outline:2px solid #299b95}.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}.revision{font-size:12px;opacity:.75}.layout{display:grid;grid-template-columns:minmax(140px,220px) minmax(0,1fr);gap:12px}nav{max-height:500px;overflow:auto}nav button{display:block;width:100%;text-align:left;margin:4px 0}.records{display:grid;gap:8px;max-height:480px;overflow:auto}article{border:1px solid var(--border);border-radius:10px;padding:10px;overflow-wrap:anywhere}.field{display:grid;grid-template-columns:minmax(72px,auto) minmax(0,1fr);gap:8px;margin:4px 0;align-items:start}.field strong{font-size:12px;opacity:.75}.nested{min-width:0}.item{border-left:2px solid var(--border);padding-left:8px;margin:5px 0}.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}#status{min-height:22px;opacity:.85}#counts{font-weight:600}@media(max-width:520px){.layout{grid-template-columns:1fr}nav{max-height:180px}.field{grid-template-columns:1fr;gap:2px}}
-</style></head><body><h1>Дашборд здоровья</h1><div id="revision" class="revision">Синхронизированные данные Life Maps</div><div id="panel" hidden><div class="bar"><label for="profile">Профиль</label><select id="profile"></select><button id="refresh">Обновить сводку</button></div><p id="counts"></p><div class="layout"><nav id="sections" aria-label="Разделы здоровья"></nav><main><h2 id="category"></h2><div id="records" class="records"></div><div class="controls"><button id="prev" disabled>Назад</button><span id="page"></span><button id="next" disabled>Далее</button><button id="retry">Повторить</button></div></main></div></div><p id="status" role="status">Ожидаем данные приложения…</p><script>(${mountDashboard.toString()})();</script></body></html>`;
+</style></head><body><h1>Дашборд здоровья</h1><div id="revision" class="revision">Синхронизированные данные Life Maps</div><div id="panel" hidden><div class="bar"><label for="profile">Профиль</label><select id="profile"></select><button id="refresh">Обновить сводку</button><button id="expand" hidden>Развернуть</button></div><p id="counts"></p><div class="layout"><nav id="sections" aria-label="Разделы здоровья"></nav><main><h2 id="category"></h2><div id="records" class="records"></div><div class="controls"><button id="prev" disabled>Назад</button><span id="page"></span><button id="next" disabled>Далее</button><button id="retry">Повторить</button></div></main></div></div><p id="status" role="status">Ожидаем данные приложения…</p><script>(${mountDashboard.toString()})();</script></body></html>`;
