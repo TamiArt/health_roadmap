@@ -53,16 +53,20 @@ export class AppDatabase {
       );
       CREATE INDEX IF NOT EXISTS change_log_user_revision_idx ON change_log(user_id, revision);
     `);
+    const userColumns = this.database.prepare("PRAGMA table_info(users)").all();
+    if (!userColumns.some(column => column.name === "age")) {
+      this.database.exec("ALTER TABLE users ADD COLUMN age INTEGER");
+    }
     const changeLogColumns = this.database.prepare("PRAGMA table_info(change_log)").all();
     if (!changeLogColumns.some(column => column.name === "change_summary")) {
       this.database.exec("ALTER TABLE change_log ADD COLUMN change_summary TEXT NOT NULL DEFAULT '[]'");
     }
     this.statements = {
-      createUser: this.database.prepare("INSERT INTO users (id, email, password_salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)"),
-      userByEmail: this.database.prepare("SELECT id, email, password_salt, password_hash, created_at FROM users WHERE email = ?"),
-      userById: this.database.prepare("SELECT id, email, created_at FROM users WHERE id = ?"),
+      createUser: this.database.prepare("INSERT INTO users (id, email, password_salt, password_hash, created_at, age) VALUES (?, ?, ?, ?, ?, ?)"),
+      userByEmail: this.database.prepare("SELECT id, email, password_salt, password_hash, created_at, age FROM users WHERE email = ?"),
+      userById: this.database.prepare("SELECT id, email, created_at, age FROM users WHERE id = ?"),
       createSession: this.database.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)"),
-      sessionUser: this.database.prepare("SELECT users.id, users.email, users.created_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?"),
+      sessionUser: this.database.prepare("SELECT users.id, users.email, users.created_at, users.age FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?"),
       deleteSession: this.database.prepare("DELETE FROM sessions WHERE token_hash = ?"),
       deleteExpiredSessions: this.database.prepare("DELETE FROM sessions WHERE expires_at <= ?"),
       backupByUser: this.database.prepare("SELECT encrypted_payload, iv, auth_tag, revision, updated_at FROM user_backups WHERE user_id = ?"),
@@ -73,7 +77,7 @@ export class AppDatabase {
   }
 
   createUser(user) {
-    this.statements.createUser.run(user.id, user.email, user.salt, user.passwordHash, user.createdAt);
+    this.statements.createUser.run(user.id, user.email, user.salt, user.passwordHash, user.createdAt, user.age);
   }
 
   getUserByEmail(email) {
