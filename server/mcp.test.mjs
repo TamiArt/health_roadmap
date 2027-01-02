@@ -115,7 +115,9 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
     return response.isError ? response : JSON.parse(response.content[0].text);
   };
   assert.equal((await rpc("initialize", { protocolVersion: "2025-06-18" })).protocolVersion, "2025-06-18");
-  assert.equal((await rpc("tools/list", {})).tools.length, 8);
+  const listedTools = (await rpc("tools/list", {})).tools;
+  assert.equal(listedTools.length, 8);
+  assert.match(listedTools.find(tool => tool.name === "append_lab_result").description, /automatically links recognized indicator names/i);
   const browserTools = await send("/mcp", { jsonrpc: "2.0", id: 99, method: "tools/list" }, { Origin: "https://chatgpt.com", Authorization: "Bearer " + tokens.access_token });
   assert.equal(browserTools.status, 200);
   assert.equal(browserTools.headers.get("access-control-allow-origin"), "https://chatgpt.com");
