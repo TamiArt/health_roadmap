@@ -41,7 +41,7 @@ function ChildHealthView({ child, onBack, initialSource }: { child:Child; onBack
   const stages = childAgeStages(age);
   const agePeriod = age<1?"Новорождённый":age<6?"Дошкольник":age<18?"Школьник":"Взрослый";
 
-  const tabs: Array<["tests"|"vaccines"|"dental"|"history"|"events"|"monitoring"|"ultrasound", string]> = [["tests","Анализы"],["vaccines","Прививки"],["history","История"],["events","События"],["monitoring","На контроле"]];
+  const tabs: Array<["tests"|"vaccines"|"dental"|"history"|"events"|"monitoring"|"ultrasound"|"brief-history"|"hereditary", string]> = [["tests","Анализы"],["vaccines","Прививки"],["history","История"],["events","События"],["monitoring","На контроле"]];
   if (age>=5) tabs.push(["dental","Стоматолог"]);
   tabs.push(["ultrasound","УЗИ"], ["brief-history","Краткая история болезни"], ["hereditary","Наследственные заболевания"]);
 
