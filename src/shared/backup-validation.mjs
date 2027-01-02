@@ -5,9 +5,10 @@ const ALLOWED_KEYS = new Set([
   "gynecologyLabUploads", "gynecologyLabMeasurements", "gynecologyLabCustomTests",
   "urologyLabUploads", "urologyLabMeasurements", "urologyLabCustomTests", "ultrasoundRecords",
   "healthEvents", "healthMonitoring", "currentTracking", "labResultEntries", "syncTombstones", "notificationSettings", "calendarEvents",
+  "illnessHistory", "hereditaryConditions",
 ]);
-const CHILD_KEY = /^childHealth:([a-zA-Z0-9_-]+):(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|ultrasoundRecords|healthEvents|healthMonitoring|labResultEntries|calendarEvents)$/;
-const ARRAY_KEYS = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "currentTracking", "vaccineRecords", "calendarEvents", "labCustomTests", "gynecologyLabCustomTests", "urologyLabCustomTests", "ultrasoundRecords"]);
+const CHILD_KEY = /^childHealth:([a-zA-Z0-9_-]+):(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|ultrasoundRecords|healthEvents|healthMonitoring|labResultEntries|calendarEvents|illnessHistory)$/;
+const ARRAY_KEYS = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "currentTracking", "vaccineRecords", "calendarEvents", "labCustomTests", "gynecologyLabCustomTests", "urologyLabCustomTests", "ultrasoundRecords", "illnessHistory", "hereditaryConditions"]);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isRecord(value) {
@@ -61,6 +62,17 @@ function validateRecord(key, value) {
   const baseKey = key.startsWith("childHealth:") ? key.slice(key.lastIndexOf(":") + 1) : key;
   if (ARRAY_KEYS.has(baseKey)) {
     if (!Array.isArray(value) || !uniqueIds(value)) return false;
+    if (baseKey === "illnessHistory") return value.every(item => isRecord(item) &&
+      typeof item.id === "string" && validDate(item.date) &&
+      typeof item.title === "string" && item.title.trim().length > 0 && item.title.length <= 160 &&
+      typeof item.details === "string" && item.details.length <= 2000 &&
+      typeof item.doctorConclusion === "string" && item.doctorConclusion.length <= 2000 &&
+      ["user", "ai"].includes(item.author));
+    if (baseKey === "hereditaryConditions") return value.every(item => isRecord(item) &&
+      typeof item.id === "string" && typeof item.relation === "string" && item.relation.trim().length > 0 && item.relation.length <= 60 &&
+      typeof item.condition === "string" && item.condition.length <= 160 &&
+      typeof item.procedures === "string" && item.procedures.length <= 500 &&
+      typeof item.notes === "string" && item.notes.length <= 1500);
     if (baseKey === "labCustomTests" || baseKey === "gynecologyLabCustomTests" || baseKey === "urologyLabCustomTests") {
       return value.every(test => isRecord(test) && typeof test.id === "string" && test.id.trim().length > 0 &&
         typeof test.name === "string" && test.name.trim().length > 0 && test.name.length <= 100 &&
