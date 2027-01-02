@@ -65,6 +65,7 @@ export class AppDatabase {
       createUser: this.database.prepare("INSERT INTO users (id, email, password_salt, password_hash, created_at, age) VALUES (?, ?, ?, ?, ?, ?)"),
       userByEmail: this.database.prepare("SELECT id, email, password_salt, password_hash, created_at, age FROM users WHERE email = ?"),
       userById: this.database.prepare("SELECT id, email, created_at, age FROM users WHERE id = ?"),
+      updateUserAge: this.database.prepare("UPDATE users SET age = ? WHERE id = ?"),
       createSession: this.database.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)"),
       sessionUser: this.database.prepare("SELECT users.id, users.email, users.created_at, users.age FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?"),
       deleteSession: this.database.prepare("DELETE FROM sessions WHERE token_hash = ?"),
@@ -86,6 +87,10 @@ export class AppDatabase {
 
   getUserById(id) {
     return this.statements.userById.get(id);
+  }
+
+  updateUserAge(id, age) {
+    return this.statements.updateUserAge.run(age, id);
   }
 
   createSession(tokenHash, userId, expiresAt, createdAt) {
