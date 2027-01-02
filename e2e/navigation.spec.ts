@@ -541,11 +541,14 @@ test("exports a backup and restores data from a validated backup", async ({ page
   await expect(page.getByRole("button", { name: "Здоровье", exact: true })).toBeEnabled();
 
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
-  await page.getByRole("tab", { name: "Анализы" }).click();
-  await page.getByRole("button", { name: "Базовые — при рождении" }).click();
   const restoredLabsPanel = page.getByRole("tabpanel", { name: "Анализы" });
-  await expect(restoredLabsPanel.getByText("A(II) Rh+", { exact: true }).filter({ visible: true }).first()).toBeVisible();
-  await expect(restoredLabsPanel.getByText("06.11.2026", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await page.getByRole("tab", { name: "Анализы" }).click();
+  await expect(restoredLabsPanel).toBeVisible();
+  const restoredBirthStage = restoredLabsPanel.getByTestId("lab-stage-base");
+  await restoredBirthStage.getByRole("button", { name: /Базовые — при рождении/ }).click();
+  await expect(restoredBirthStage.getByRole("button", { name: /Базовые — при рождении/ })).toHaveAttribute("aria-expanded", "true");
+  await expect(restoredBirthStage.getByTestId("lab-test-b1").getByText("A(II) Rh+", { exact: true })).toBeVisible();
+  await expect(restoredBirthStage.getByTestId("lab-test-b1").getByText("06.11.2026", { exact: true })).toBeVisible();
 });
 
 test("shows a validation error for an invalid backup and keeps the app usable", async ({ page }) => {
@@ -717,11 +720,16 @@ test("saves and reloads manually entered lab measurements with date and unit", a
   await secondTab.close();
   await page.reload();
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
+  const reloadedLabsPanel = page.getByRole("tabpanel", { name: "Анализы" });
   await page.getByRole("tab", { name: "Анализы" }).click();
-  await page.getByRole("button", { name: "Базовые — при рождении" }).click();
-  await expect(page.getByText("<0.1 ммоль/л", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("07.11.2026", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("5.4 ммоль/л", { exact: true }).first()).toHaveCount(0);
+  await expect(reloadedLabsPanel).toBeVisible();
+  const reloadedAdultStage = reloadedLabsPanel.getByTestId("lab-stage-young_adult");
+  await reloadedAdultStage.getByRole("button", { name: "Молодой взрослый" }).click();
+  await expect(reloadedAdultStage.getByRole("button", { name: "Молодой взрослый" })).toHaveAttribute("aria-expanded", "true");
+  const reloadedGlucose = reloadedAdultStage.getByTestId("lab-test-ya4");
+  await expect(reloadedGlucose.getByText("<0.1 ммоль/л", { exact: true })).toBeVisible();
+  await expect(reloadedGlucose.getByText("07.11.2026", { exact: true })).toBeVisible();
+  await expect(reloadedLabsPanel.getByText("5.4 ммоль/л", { exact: true })).toHaveCount(0);
   const storedRevision = await page.evaluate(() => new Promise<number>((resolve, reject) => {
     const request = indexedDB.open("life-maps", 2);
     request.onerror = () => reject(request.error);
