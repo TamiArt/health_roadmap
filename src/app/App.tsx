@@ -26,7 +26,7 @@ export default function App() {
 
 function AppContent({ account, workspaceConflicts }: { account: Account; workspaceConflicts: string[] }) {
   const [section, setSection] = useState<Section>("map");
-  const [healthInitialTab, setHealthInitialTab] = useState<"roadmap" | "history" | "tests" | "monitoring">("roadmap");
+  const [healthInitialTab, setHealthInitialTab] = useState<"roadmap" | "history" | "tests" | "monitoring">("tests");
   const [visitedSections, setVisitedSections] = useState<Set<Section>>(() => new Set(["map"]));
   const [children, , childrenReady, childrenError] = usePersistentState<Child[]>("children", []);
   const [vaccineStatuses, setVaccineStatuses, storageReady, storageError] = usePersistentState<Record<string, VaccineStatus>>(
@@ -34,7 +34,8 @@ function AppContent({ account, workspaceConflicts }: { account: Account; workspa
     Object.fromEntries(VACCINES.map(v => [v.id, v.status]))
   );
 
-  function navigateTo(nextSection: Section) {
+  function navigateTo(nextSection: Section, nextHealthTab: typeof healthInitialTab = "tests") {
+    if (nextSection === "health") setHealthInitialTab(nextHealthTab);
     setVisitedSections(previous => previous.has(nextSection) ? previous : new Set(previous).add(nextSection));
     setSection(nextSection);
   }
@@ -81,12 +82,12 @@ function AppContent({ account, workspaceConflicts }: { account: Account; workspa
         )}
         {visitedSections.has("calendar") && (
           <motion.div hidden={section !== "calendar"} initial={false} animate={section === "calendar" ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }} transition={{ duration: 0.22 }}>
-            <Suspense fallback={<SectionFallback />}><CalendarSection onOpenHistory={() => { setHealthInitialTab("history"); navigateTo("health"); }} /></Suspense>
+            <Suspense fallback={<SectionFallback />}><CalendarSection onOpenHistory={() => navigateTo("health", "history")} /></Suspense>
           </motion.div>
         )}
         {visitedSections.has("analytics") && (
           <motion.div hidden={section !== "analytics"} initial={false} animate={section === "analytics" ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }} transition={{ duration: 0.22 }}>
-            <Suspense fallback={<SectionFallback />}><AnalyticsSection children={children} onNavigate={navigateTo} onOpenSource={(source, sourceId, pointId, profileId) => { if (profileId) { navigateTo("family"); const section = source === "monitoring" ? "monitoring" : "tests"; const key = source === "lab-result" ? `childHealth:${profileId}:labResultEntries` : source === "manual" ? `childHealth:${profileId}:labMeasurements` : `childHealth:${profileId}:healthMonitoring`; const recordId = source === "monitoring" ? `${sourceId}-${pointId}` : sourceId; window.setTimeout(() => window.dispatchEvent(new CustomEvent("life-maps:open-child-history-source", { detail: { childId: profileId, source: { key, recordId, section } } })), 700); return; } const tab = source === "lab-result" ? "history" : source === "manual" ? "tests" : "monitoring"; setHealthInitialTab(tab); navigateTo("health"); window.setTimeout(() => { const target = source === "monitoring" ? `medical-source-monitoring-${sourceId}-${pointId}` : `medical-source-tests-${sourceId}`; document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 650); }} /></Suspense>
+            <Suspense fallback={<SectionFallback />}><AnalyticsSection children={children} onNavigate={navigateTo} onOpenSource={(source, sourceId, pointId, profileId) => { if (profileId) { navigateTo("family"); const section = source === "monitoring" ? "monitoring" : "tests"; const key = source === "lab-result" ? `childHealth:${profileId}:labResultEntries` : source === "manual" ? `childHealth:${profileId}:labMeasurements` : `childHealth:${profileId}:healthMonitoring`; const recordId = source === "monitoring" ? `${sourceId}-${pointId}` : sourceId; window.setTimeout(() => window.dispatchEvent(new CustomEvent("life-maps:open-child-history-source", { detail: { childId: profileId, source: { key, recordId, section } } })), 700); return; } const tab = source === "lab-result" ? "history" : source === "manual" ? "tests" : "monitoring"; navigateTo("health", tab); window.setTimeout(() => { const target = source === "monitoring" ? `medical-source-monitoring-${sourceId}-${pointId}` : `medical-source-tests-${sourceId}`; document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 650); }} /></Suspense>
           </motion.div>
         )}
         {visitedSections.has("tracking") && <div hidden={section !== "tracking"}><Suspense fallback={<SectionFallback />}><CurrentTrackingSection /></Suspense></div>}

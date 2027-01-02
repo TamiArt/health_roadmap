@@ -5,9 +5,9 @@ test("catalog lab measurements and uploaded reports support edit, replacement an
   await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Анализы", exact: true }).click();
-  await page.getByRole("button", { name: "Базовые — при рождении" }).click();
+  await page.getByRole("button", { name: "Молодой взрослый" }).click();
 
-  await page.getByRole("button", { name: "+ Значение" }).first().click();
+  await page.getByTestId("lab-test-ya4").getByRole("button", { name: "+ Значение" }).click();
   await page.getByLabel("Дата анализа").fill("2026-11-19");
   await page.getByLabel("Значение результата").fill("5.4");
   await page.getByLabel("Единицы измерения").fill("ммоль/л");

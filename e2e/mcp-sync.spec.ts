@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
 
 test("MCP OAuth writes appear in the application and app changes are readable via MCP", async ({ page, request }) => {
+  test.setTimeout(60_000);
   const origin = "http://127.0.0.1:4173";
   const email = `mcp-${randomUUID()}@example.test`;
   const password = "test-password-for-mcp";
@@ -62,5 +63,25 @@ test("MCP OAuth writes appear in the application and app changes are readable vi
   await form.getByLabel("Сахар", { exact: true }).fill("5,4");
   await form.getByRole("button", { name: "Добавить запись" }).click();
   await expect.poll(async () => (await call("list_health_records", { profile: "adult", collection: "currentTracking" })).records.some((row: { glucose?: { value: number } }) => row.glucose?.value === 5.4), { timeout: 20_000 }).toBe(true);
+
+  // The same report must appear in the standard catalogue without a second
+  // stored measurement or a manual refresh, even while the app is open.
+  await page.getByRole("button", { name: "Здоровье", exact: true }).click();
+  await page.getByRole("tab", { name: "Анализы", exact: true }).click();
+  const catalog = page.getByRole("tabpanel", { name: "Анализы", exact: true });
+  await catalog.getByRole("searchbox").fill("амг");
+  await catalog.getByRole("button", { name: /Репродуктивное здоровье/ }).click();
+  const card = catalog.getByTestId("lab-test-r6");
+  const operationId = randomUUID();
+  const report = { profile: "adult", operationId, date: "2026-12-28", testName: "Тестовая панель", notes: "",
+    indicators: [{ name: "AMH", value: 1.23, unit: "нг/мл" }] };
+  await call("append_lab_result", report);
+  await expect(card.getByText("1.23 нг/мл", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(card.getByText("28.12.2026", { exact: true })).toBeVisible();
+  await call("append_lab_result", report);
+  await expect(card.getByText("1.23 нг/мл", { exact: true })).toHaveCount(1);
+  await card.getByRole("button", { name: "Из истории анализов" }).click();
+  await expect(page.getByRole("tab", { name: "История", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Тестовая панель", exact: true })).toBeVisible();
 
 });

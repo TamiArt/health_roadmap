@@ -41,7 +41,7 @@ export interface VaccineRecord {
   mandatory: boolean; status: VaccineStatus; note: string; minAge?: number;
 }
 export interface Child { id: string; name: string; birthYear: number; emoji: string; }
-export interface FamilyMember { id: string; name: string; relation: string; age: number; emoji: string; }
+export interface FamilyMember { id: string; name: string; relation: string; age: number; emoji: string; gender?: "f" | "m"; }
 export interface FamilyEvent { id: string; date: string; title: string; emoji: string; }
 export interface HealthRoadmapCheck { id: string; name: string; reason: string; source?: string; }
 export interface HealthRoadmapStage {
