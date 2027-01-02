@@ -123,7 +123,7 @@ export async function callHealthTool({ database, encryptionKey, grant, name, arg
     if (previous.request_hash !== requestHash) fail("Operation ID already used with different data.");
     return { id, revision: previous.revision, duplicate: true };
   }
-  const common = { id, date: str(args.date, 10), _version: 1, _updatedAt: new Date().toISOString() };
+  const common = { id, date: str(args.date ?? new Date().toISOString().slice(0, 10), 10), _version: 1, _updatedAt: new Date().toISOString() };
   let collection, entry;
   if (name === "append_current_tracking") {
     collection = "currentTracking";
