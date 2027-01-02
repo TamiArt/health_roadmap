@@ -23,7 +23,7 @@ export class D1Database {
     };
   }
   async createUser(user) {
-    await this.prepare("INSERT INTO users (id,email,password_salt,password_hash,created_at,age) VALUES (?,?,?,?,?,?)").run(user.id, user.email, user.salt, user.passwordHash, user.createdAt, user.age);
+    await this.prepare("INSERT INTO users (id,email,password_salt,password_hash,created_at,age) VALUES (?,?,?,?,?,?)").run(user.id, user.email, user.salt, user.passwordHash, user.createdAt, user.age ?? null);
   }
   async getUserByEmail(email) {
     const row = await this.prepare("SELECT * FROM users WHERE email = ?").get(email);
