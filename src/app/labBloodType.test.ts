@@ -35,6 +35,11 @@ describe("blood group and Rh factor", () => {
     expect(formatBloodTypeResult("4", "отрицательный")).toBe("IV (4) · Rh−");
   });
 
+  it("keeps display-ready blood group values from older backups readable", () => {
+    expect(formatBloodTypeResult("A(II)", "Rh+")).toBe("A(II) Rh+");
+    expect(formatBloodTypeResult("B(III)", "Rh−")).toBe("B(III) Rh−");
+  });
+
   it("keeps the shared date validation for blood group results", () => {
     expect(validateBloodTypeResult("2", "положительный", "2026-02-30")).toContain("дату");
   });
