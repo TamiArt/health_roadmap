@@ -15,6 +15,7 @@ import type { MedicalHistorySource } from "./medicalHistoryModel";
 import { useBrowserReminders } from "./useBrowserReminders";
 import { isIsoDate, type FamilyDate } from "./healthRecords";
 import { handleTabListKeyDown } from "./tabNavigation";
+import { AdultHealthView } from "./AdultHealthView";
 
 // ─── Child Health View ────────────────────────────────────────────────────────
 
@@ -83,6 +84,7 @@ export function FamilySection() {
   const [events, setEvents, eventsReady, eventsError] = usePersistentState<FamilyDate[]>("familyEvents", FAMILY_EVENTS_INIT.map(event => ({ ...event, recurringYearly: false, reminder: { enabled: false, leadDays: 1, time: "09:00" } })));
   const [editMode, setEditMode] = useState(false);
   const [viewingChild, setViewingChild] = useState<Child|null>(null);
+  const [viewingAdult, setViewingAdult] = useState<import("./models").FamilyMember|null>(null);
   const [pendingChildSource, setPendingChildSource] = useState<{ childId: string; source: MedicalHistorySource } | null>(null);
   useEffect(() => {
     const handleSourceRequest = (event: Event) => {
@@ -102,7 +104,7 @@ export function FamilySection() {
   const [showAddMember, setShowAddMember] = useState(false);
   const [showAddChild, setShowAddChild] = useState(false);
   const [showAddEvent, setShowAddEvent] = useState(false);
-  const [mForm, setMForm] = useState({ name:"", relation:"", age:"", emoji:"👤" });
+  const [mForm, setMForm] = useState({ name:"", relation:"", age:"", emoji:"👤", gender:"f" as "f"|"m" });
   const [cForm, setCForm] = useState({ name:"", birthYear:"", emoji:"👶" });
   const [eForm, setEForm] = useState({ date:"", title:"", emoji:"📅", recurringYearly:true, reminderEnabled:true, leadDays:"1", time:"09:00" });
   const [notificationSettings, setNotificationSettings, notificationSettingsReady] = usePersistentState<{ enabled: boolean }>("notificationSettings", { enabled: false });
@@ -120,8 +122,8 @@ export function FamilySection() {
     if (!isValidRequiredText(name, 80)) { setFormError("Укажите имя (не более 80 символов)."); return; }
     if (age === null) { setFormError("Возраст должен быть целым числом от 0 до 120."); return; }
     if (mForm.relation.trim().length > 60 || mForm.emoji.length > 16) { setFormError("Проверьте длину поля родства или эмодзи."); return; }
-    setMembers(p => [...p, { id:createId(), name, relation:mForm.relation.trim(), age, emoji:mForm.emoji.trim() || "👤" }]);
-    setMForm({ name:"", relation:"", age:"", emoji:"👤" }); setShowAddMember(false); setFormError(null);
+    setMembers(p => [...p, { id:createId(), name, relation:mForm.relation.trim(), age, emoji:mForm.emoji.trim() || "👤", gender:mForm.gender }]);
+    setMForm({ name:"", relation:"", age:"", emoji:"👤", gender:"f" }); setShowAddMember(false); setFormError(null);
   }
   function addChild() {
     const name = cForm.name.trim();
@@ -156,7 +158,7 @@ export function FamilySection() {
 
   return (
     <>
-    <div hidden={!!viewingChild} className="mx-auto w-full max-w-xl p-4 sm:p-8">
+    <div hidden={!!viewingChild || !!viewingAdult} className="mx-auto w-full max-w-xl p-4 sm:p-8">
       <div className="flex items-start justify-between mb-7">
         <div>
           <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily:"'Playfair Display', serif" }}>Семья</h1>
@@ -169,12 +171,13 @@ export function FamilySection() {
       <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Взрослые</p>
       <div className="grid grid-cols-2 gap-3 mb-3">
         {members.map(m => (
-          <motion.div key={m.id} initial={{ opacity:0,scale:.95 }} animate={{ opacity:1,scale:1 }} className="relative bg-card border border-border rounded-xl p-4 text-center">
+          <motion.div key={m.id} role="button" tabIndex={editMode ? -1 : 0} onClick={() => { if (!editMode) setViewingAdult(m); }} onKeyDown={event => { if (!editMode && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setViewingAdult(m); } }} aria-label={"Открыть медицинский профиль: " + m.name} className="relative cursor-pointer bg-card border border-border rounded-xl p-4 text-center hover:border-primary/40 transition-colors">
             {editMode && <div className="absolute top-1.5 right-1.5"><DelBtn onClick={() => setMembers(p=>p.filter(x=>x.id!==m.id))}/></div>}
             <div className="text-3xl mb-2">{m.emoji}</div>
             <p className="text-xs font-semibold text-foreground">{m.name}</p>
             <p className="text-[10px] text-muted-foreground mt-0.5">{m.relation}</p>
             <p className="text-[11px] text-muted-foreground mt-0.5" style={{ fontFamily:"'DM Mono', monospace" }}>{m.age} лет</p>
+            {!editMode && <div className="mt-2 flex items-center justify-center gap-1 text-[10px] text-primary/60"><Heart size={9}/> здоровье близкого</div>}
           </motion.div>
         ))}
       </div>
@@ -186,6 +189,7 @@ export function FamilySection() {
             <input aria-label="Эмодзи взрослого" value={mForm.emoji} onChange={e=>setMForm(f=>({...f,emoji:e.target.value}))} placeholder="Emoji" maxLength={16} className={INP}/>
             <input aria-label="Родство" value={mForm.relation} onChange={e=>setMForm(f=>({...f,relation:e.target.value}))} placeholder="Кто (Мама, Муж...)" maxLength={60} className={INP}/>
             <input aria-label="Возраст взрослого" value={mForm.age} onChange={e=>setMForm(f=>({...f,age:e.target.value}))} placeholder="Возраст" type="number" min={0} max={120} step={1} className={INP}/>
+            <label className="text-xs text-muted-foreground">Пол для подбора анализов<select aria-label="Пол взрослого" value={mForm.gender} onChange={e=>setMForm(f=>({...f,gender:e.target.value as "f"|"m"}))} className={INP}><option value="f">Женский</option><option value="m">Мужской</option></select></label>
           </div>
           {formError && <p role="alert" className="mb-2 text-xs text-red-600">{formError}</p>}
           <div className="flex gap-2 justify-end">
@@ -291,6 +295,7 @@ export function FamilySection() {
         </button>
       ))}
     </div>
+    {viewingAdult && members.some(member => member.id === viewingAdult.id) && <AdultHealthView key={viewingAdult.id} member={viewingAdult} onBack={() => setViewingAdult(null)}/>}
     {viewingChild && children.some(child => child.id === viewingChild.id) && (
       <ChildHealthView key={viewingChild.id} child={viewingChild} initialSource={pendingChildSource?.childId === viewingChild.id ? pendingChildSource : null} onBack={() => { setViewingChild(null); setPendingChildSource(null); }}/>
     )}
