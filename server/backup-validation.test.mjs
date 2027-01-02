@@ -219,3 +219,18 @@ describe("server backup validation", () => {
   });
 
 });
+
+  it("validates dated illness history and hereditary conditions for adult and child profiles", () => {
+    const illness = { id: "illness-1", date: "2026-12-20", title: "Pneumonia", details: "Recovered at home", doctorConclusion: "Follow-up completed", author: "user" };
+    const hereditary = { id: "family-1", relation: "Mother", condition: "Type 2 diabetes", procedures: "Gallbladder surgery", notes: "Age at diagnosis unknown" };
+    const records = {
+      ...valid.records,
+      illnessHistory: [illness],
+      hereditaryConditions: [hereditary],
+      "childHealth:child-1:illnessHistory": [{ ...illness, id: "child-illness-1", author: "ai" }],
+      "childHealth:child-1:hereditaryConditions": [{ ...hereditary, id: "child-family-1" }],
+    };
+    assert.equal(validateBackupPayload({ ...valid, records }), true);
+    assert.equal(validateBackupPayload({ ...valid, records: { ...records, illnessHistory: [{ ...illness, date: "2026-02-30" }] } }), false);
+    assert.equal(validateBackupPayload({ ...valid, records: { ...records, hereditaryConditions: [{ ...hereditary, relation: "" }] } }), false);
+  });
