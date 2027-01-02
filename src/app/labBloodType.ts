@@ -24,5 +24,12 @@ export function formatBloodTypeResult(group: string, rhFactor: string): string {
     положительный: "Rh+",
     отрицательный: "Rh−",
   };
+  // Older backups stored a display-ready ABO label (for example "A(II)")
+  // and Rh sign ("Rh+") instead of the current structured select values.
+  // Preserve that legacy presentation without changing current numeric values.
+  if (/^(?:O\(I\)|A\(II\)|B\(III\)|AB\(IV\))$/i.test(group.trim())) {
+    const legacyRh = rhFactor === "положительный" ? "Rh+" : rhFactor === "отрицательный" ? "Rh−" : rhFactor.trim();
+    return `${group.trim()} ${legacyRh}`;
+  }
   return `${groupLabel[group] ?? group} · ${rhLabel[rhFactor] ?? rhFactor}`;
 }
