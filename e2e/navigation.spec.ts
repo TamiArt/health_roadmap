@@ -626,7 +626,7 @@ test("stale tab cannot overwrite a newer lab measurement revision", async ({ pag
   await staleTab.goto("/");
   await staleTab.getByRole("button", { name: "Здоровье", exact: true }).click();
   await staleTab.getByRole("tab", { name: "Анализы" }).click();
-  await staleTab.getByRole("button", { name: "Базовые — при рождении" }).click();
+  await staleTab.getByRole("button", { name: "Молодой взрослый" }).click();
   await expect(staleTab.getByText("5.4 ммоль/л", { exact: true }).first()).toBeVisible();
   const staleRevision = await staleTab.evaluate(() => new Promise<number>((resolve, reject) => {
     const request = indexedDB.open("life-maps", 2);
@@ -678,7 +678,7 @@ test("stale tab cannot overwrite a newer lab measurement revision", async ({ pag
   await staleTab.reload();
   await staleTab.getByRole("button", { name: "Здоровье", exact: true }).click();
   await staleTab.getByRole("tab", { name: "Анализы" }).click();
-  await staleTab.getByRole("button", { name: "Базовые — при рождении" }).click();
+  await staleTab.getByRole("button", { name: "Молодой взрослый" }).click();
   await expect(staleTab.getByText("6.1 ммоль/л", { exact: true }).first()).toBeVisible();
   await expect(staleTab.getByText("7.2 ммоль/л", { exact: true })).toHaveCount(0);
   await staleTab.close();
@@ -701,7 +701,7 @@ test("saves and reloads manually entered lab measurements with date and unit", a
   await secondTab.goto("/");
   await secondTab.getByRole("button", { name: "Здоровье", exact: true }).click();
   await secondTab.getByRole("tab", { name: "Анализы" }).click();
-  await secondTab.getByRole("button", { name: "Базовые — при рождении" }).click();
+  await secondTab.getByRole("button", { name: "Молодой взрослый" }).click();
   await expect(secondTab.getByText("5.4 ммоль/л", { exact: true }).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Изменить результат от 2026-11-06" }).click();
