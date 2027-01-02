@@ -13,7 +13,7 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
   const send = (path, data, headers = {}, method = "POST") => request(path, { method, headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(data) });
   const form = (path, data, headers = {}) => request(path, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(data), redirect: "manual" });
   const register = async email => {
-    const res = await send("/api/auth/register", { email, password: "long-password-123" });
+    const res = await send("/api/auth/register", { email, password: "long-password-123", age: 35 });
     assert.equal(res.status, 201);
     return res.headers.get("set-cookie").split(";")[0];
   };
