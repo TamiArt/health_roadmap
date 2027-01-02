@@ -10,13 +10,14 @@ import { UltrasoundTab } from "./UltrasoundTab";
 import { VaccinesTab } from "./VaccinesTab";
 import { HealthEventsTab, MonitoringTab } from "./HealthTrackingTabs";
 import { handleTabListKeyDown } from "./tabNavigation";
+import { adultHealthStoragePrefix } from "./adultHealthStorage";
 
 type AdultTab = "tests" | "vaccines" | "dental" | "history" | "events" | "monitoring" | "ultrasound";
 
 export function AdultHealthView({ member, onBack }: { member: FamilyMember; onBack: () => void }) {
   const [tab, setTab] = useState<AdultTab>("tests");
   const tabsId = useId();
-  const prefix = `adultHealth:${member.id}:`;
+  const prefix = adultHealthStoragePrefix(member.id);
   const stages = getLabStages(["base", "young_adult", "adult", "reproductive", "thrombosis", "iron_deficit", "autoimmune", "gynecology", "urology"]);
   const [vaccines, setVaccines, vaccinesReady, vaccinesError] = usePersistentState<Record<string, VaccineStatus>>(`${prefix}vaccineStatuses`, {});
   const [teeth, setTeeth, teethReady, teethError] = usePersistentState<Record<number, DentalRecord>>(`${prefix}toothData`, {});
