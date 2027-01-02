@@ -21,6 +21,7 @@ import { UltrasoundTab } from "./UltrasoundTab";
 // ─── Lab Tests Tab ────────────────────────────────────────────────────────────
 
 export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUploads", reportStorageKey = "labResultEntries", onOpenReport }: { stages?: LifeStage[]; defaultGender?: "f"|"m"; storageKey?: string; reportStorageKey?: string; onOpenReport?: (id: string) => void }) {
+  const accordionId = useId();
   const [reports, , reportsReady, reportsError] = usePersistentState<LabResultEntry[]>(reportStorageKey, []);
   const [gender, setGender] = useState<"f"|"m">(defaultGender);
   const [openStage, setOpenStage] = useState<string|null>(null);
@@ -273,8 +274,8 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
           const isOpen = openStage===stage.id;
           const uploadedCount = filtered.reduce((n,t) => n+(uploads[t.id]?.length??0)+(measurements[t.id]?.length??0)+(projected.get(t.id)?.length??0), 0);
           return (
-            <div key={stage.id} className={`bg-card rounded-xl border overflow-hidden ${stage.pinned?"border-amber-300/60":stage.current?"border-primary/30":"border-border"}`}>
-              <button onClick={() => setOpenStage(isOpen?null:stage.id)} className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-muted/30 transition-colors text-left">
+            <div key={stage.id} data-testid={`lab-stage-${stage.id}`} className={`bg-card rounded-xl border overflow-hidden ${stage.pinned?"border-amber-300/60":stage.current?"border-primary/30":"border-border"}`}>
+              <button type="button" aria-expanded={isOpen} aria-controls={`${accordionId}-stage-${stage.id}`} onClick={() => setOpenStage(isOpen?null:stage.id)} className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-muted/30 transition-colors text-left">
                 <div className="flex items-center gap-3">
                   <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold border-2 shrink-0 ${stage.pinned?"bg-amber-100 border-amber-300 text-amber-800":stage.current?"bg-primary border-primary text-primary-foreground":"bg-muted border-border text-muted-foreground"}`} style={{ fontFamily:"'DM Mono', monospace" }}>
                     {stage.pinned?"★":stage.age.slice(0,2)}
@@ -294,7 +295,7 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
                 </div>
               </button>
               {isOpen && (
-                <div className="border-t border-border divide-y divide-border/60">
+                <div id={`${accordionId}-stage-${stage.id}`} className="border-t border-border divide-y divide-border/60">
                   {filtered.map(test => {
                     const ups = uploads[test.id]??[];
                     const values = measurements[test.id]??[];
