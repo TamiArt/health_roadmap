@@ -138,6 +138,11 @@ export function createRequestHandler({ database, encryptionKey, secureCookies, m
         const body = await readJson(request);
         const email = normalizeEmail(body?.email);
         const password = body?.password;
+        const age = body?.age;
+        if (!Number.isInteger(age) || age < 0 || age > 120) {
+          sendJson(response, 400, { error: "Укажите возраст целым числом от 0 до 120 лет." });
+          return;
+        }
         if (!isValidEmail(email)) {
           sendJson(response, 400, { error: "Укажите корректный адрес электронной почты." });
           return;
@@ -147,7 +152,7 @@ export function createRequestHandler({ database, encryptionKey, secureCookies, m
           return;
         }
         const credentials = await hashPassword(password);
-        const account = { id: randomUUID(), email, salt: credentials.salt, passwordHash: credentials.passwordHash, createdAt: new Date().toISOString() };
+        const account = { id: randomUUID(), email, salt: credentials.salt, passwordHash: credentials.passwordHash, createdAt: new Date().toISOString(), age };
         try {
           await database.createUser(account);
         } catch (error) {
@@ -162,7 +167,7 @@ export function createRequestHandler({ database, encryptionKey, secureCookies, m
         const sessionToken = createSessionToken();
         await database.createSession(hashSessionToken(sessionToken), account.id, Date.now() + SESSION_TTL_MS, new Date().toISOString());
         await database.deleteExpiredSessions();
-        sendJson(response, 201, { user: { id: account.id, email, createdAt: account.createdAt } }, { "Set-Cookie": sessionCookie(sessionToken, secureCookies) });
+        sendJson(response, 201, { user: { id: account.id, email, createdAt: account.createdAt, age } }, { "Set-Cookie": sessionCookie(sessionToken, secureCookies) });
         return;
       }
 
@@ -179,7 +184,7 @@ export function createRequestHandler({ database, encryptionKey, secureCookies, m
         const sessionToken = createSessionToken();
         await database.createSession(hashSessionToken(sessionToken), account.id, Date.now() + SESSION_TTL_MS, new Date().toISOString());
         await database.deleteExpiredSessions();
-        sendJson(response, 200, { user: { id: account.id, email: account.email, createdAt: account.created_at } }, { "Set-Cookie": sessionCookie(sessionToken, secureCookies) });
+        sendJson(response, 200, { user: { id: account.id, email: account.email, createdAt: account.created_at, age: account.age ?? null } }, { "Set-Cookie": sessionCookie(sessionToken, secureCookies) });
         return;
       }
 
@@ -190,7 +195,7 @@ export function createRequestHandler({ database, encryptionKey, secureCookies, m
       }
 
       if (method === "GET" && url.pathname === "/api/auth/me") {
-        sendJson(response, 200, { user: user ? { id: user.id, email: user.email, createdAt: user.created_at } : null });
+        sendJson(response, 200, { user: user ? { id: user.id, email: user.email, createdAt: user.created_at, age: user.age ?? null } : null });
         return;
       }
 
