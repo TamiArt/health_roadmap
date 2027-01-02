@@ -6,7 +6,7 @@ import { getLabStages } from "./labCatalog";
 import type { LifeStage } from "./labCatalog";
 import type { Child, DentalRecord, ToothStatus, UploadedResult, LabMeasurement, Section, VaccineStatus } from "./models";
 import { createId, validateLabMeasurement, validateLabUpload } from "./shared";
-import { validateBloodTypeResult } from "./labBloodType";
+import { formatBloodTypeResult, validateBloodTypeResult } from "./labBloodType";
 import { usePersistentState } from "./storage";
 import { HealthEventsTab, MonitoringTab } from "./HealthTrackingTabs";
 import { LabResultsTab } from "./LabResultsTab";
@@ -332,13 +332,13 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
                                 ))}
                                 {values.map(item => (
                                   <div key={item.id} id={`medical-source-tests-${item.id}`} className="flex items-center gap-2 bg-emerald-50/70 rounded-lg px-3 py-2">
-                                    <span className="text-xs font-semibold text-foreground flex-1 min-w-0">{item.value}{item.unit ? ` ${item.unit}` : ""}</span>
+                                    <span className="text-xs font-semibold text-foreground flex-1 min-w-0">{test.id === "b1" ? formatBloodTypeResult(item.value, item.unit) : <>{item.value}{item.unit ? ` ${item.unit}` : ""}</>}</span>
                                     <span className="text-[10px] text-muted-foreground shrink-0" style={{ fontFamily:"'DM Mono', monospace" }}>{new Date(`${item.date}T00:00:00`).toLocaleDateString("ru-RU")}</span>
                                     <button type="button" aria-label={`Изменить результат от ${item.date}`} onClick={() => startMeasurement(test.id, item)} className="text-[10px] text-primary hover:underline">Изменить</button>
                                     <button type="button" aria-label={`Удалить результат от ${item.date}`} onClick={() => removeMeasurement(test.id, item.id)}><X size={11} className="text-muted-foreground hover:text-foreground"/></button>
                                   </div>
                                 ))}
-                                {values.length > 1 && (() => {
+                                {test.id !== "b1" && values.length > 1 && (() => {
                                   const unit = values[0].unit;
                                   const points = values.filter(item => item.unit === unit && Number.isFinite(Number(item.value.replace(",", "."))))
                                     .map(item => ({ date: item.date, value: Number(item.value.replace(",", ".")) }));
