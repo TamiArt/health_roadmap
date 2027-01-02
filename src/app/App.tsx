@@ -26,7 +26,7 @@ export default function App() {
 
 function AppContent({ account, workspaceConflicts }: { account: Account; workspaceConflicts: string[] }) {
   const [section, setSection] = useState<Section>("map");
-  const [healthInitialTab, setHealthInitialTab] = useState<"roadmap" | "history" | "tests" | "monitoring">("roadmap");
+  const [healthInitialTab, setHealthInitialTab] = useState<"roadmap" | "history" | "tests" | "monitoring">("tests");
   const [visitedSections, setVisitedSections] = useState<Set<Section>>(() => new Set(["map"]));
   const [children, , childrenReady, childrenError] = usePersistentState<Child[]>("children", []);
   const [vaccineStatuses, setVaccineStatuses, storageReady, storageError] = usePersistentState<Record<string, VaccineStatus>>(
