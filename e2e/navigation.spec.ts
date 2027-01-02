@@ -544,8 +544,8 @@ test("exports a backup and restores data from a validated backup", async ({ page
   await page.getByRole("tab", { name: "Анализы" }).click();
   await page.getByRole("button", { name: "Базовые — при рождении" }).click();
   const restoredLabsPanel = page.getByRole("tabpanel", { name: "Анализы" });
-  await expect(restoredLabsPanel.getByText("A(II) Rh+", { exact: true })).toBeVisible();
-  await expect(restoredLabsPanel.getByText("06.11.2026", { exact: true })).toBeVisible();
+  await expect(restoredLabsPanel.getByText("A(II) Rh+", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(restoredLabsPanel.getByText("06.11.2026", { exact: true }).filter({ visible: true }).first()).toBeVisible();
 });
 
 test("shows a validation error for an invalid backup and keeps the app usable", async ({ page }) => {
