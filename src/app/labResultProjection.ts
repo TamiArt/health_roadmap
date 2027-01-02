@@ -4,7 +4,7 @@ import type { LifeStage } from "./labCatalog";
 // Exact indicator names and explicit synonyms only; never match by substring
 // (e.g. total/free hormones or a whole panel versus one component).
 const aliases: readonly string[][] = [
-  ["АМГ", "AMH", "Антимюллеров гормон", "Анти-Мюллеров гормон", "Антимюллеров гормон (АМГ)", "Anti-Müllerian hormone"],
+  ["АМГ", "AMH", "Антимюллеров гормон", "Анти-Мюллеров гормон", "Антимюллеров гормон (АМГ)", "Антимюллеровый гормон", "Антимюллеровый гормон (АМГ)", "Антимюллеров гормон (AMH)", "АМГ (антимюллеров гормон)", "Anti-Müllerian hormone", "Anti Mullerian hormone", "Anti-Mullerian hormone", "AMH (Anti-Müllerian hormone)"],
   ["ФСГ", "FSH", "Фолликулостимулирующий гормон", "Фолликулостимулирующий гормон (ФСГ)"],
   ["ЛГ", "LH", "Лютеинизирующий гормон", "Лютеинизирующий гормон (ЛГ)"],
   ["Эстрадиол (Е2)", "Эстрадиол", "E2", "Estradiol"],
@@ -18,12 +18,19 @@ const aliases: readonly string[][] = [
 ];
 
 function normalize(name: string): string {
-  return name.normalize("NFKC").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\s+/g, " ").trim();
+  return name.normalize("NFKC").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\\s+/g, " ").trim();
 }
 const aliasKeys = new Map(aliases.flatMap(group => group.map(name => [normalize(name), normalize(group[0])] as const)));
+const aliasGroups = new Map(aliases.map(group => [normalize(group[0]), group] as const));
 function indicatorKey(name: string): string {
   const key = normalize(name);
   return aliasKeys.get(key) ?? key;
+}
+
+/** Exact, approved names that can be used to find one catalogue indicator. */
+export function getLabIndicatorSearchTerms(name: string): string[] {
+  const key = indicatorKey(name);
+  return [...(aliasGroups.get(key) ?? [name])];
 }
 
 export type ProjectedLabValue = LabIndicatorValue & {
