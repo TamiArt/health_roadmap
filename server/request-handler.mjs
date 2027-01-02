@@ -188,6 +188,19 @@ export function createRequestHandler({ database, encryptionKey, secureCookies, m
         return;
       }
 
+      if (method === "PATCH" && url.pathname === "/api/auth/profile") {
+        if (!user) { sendJson(response, 401, { error: "Требуется вход в аккаунт." }); return; }
+        const body = await readJson(request);
+        const age = body?.age;
+        if (!Number.isInteger(age) || age < 0 || age > 120) {
+          sendJson(response, 400, { error: "Укажите возраст целым числом от 0 до 120 лет." });
+          return;
+        }
+        await database.updateUserAge(user.id, age);
+        sendJson(response, 200, { user: { id: user.id, email: user.email, createdAt: user.created_at, age } });
+        return;
+      }
+
       if (method === "POST" && url.pathname === "/api/auth/logout") {
         if (tokenHash) await database.deleteSession(tokenHash);
         sendJson(response, 200, { ok: true }, { "Set-Cookie": clearSessionCookie(secureCookies) });
