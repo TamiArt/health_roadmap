@@ -16,12 +16,13 @@ import { useBrowserReminders } from "./useBrowserReminders";
 import { isIsoDate, type FamilyDate } from "./healthRecords";
 import { handleTabListKeyDown } from "./tabNavigation";
 import { AdultHealthView } from "./AdultHealthView";
+import { BriefIllnessHistory, HereditaryConditions } from "./PersonalMedicalHistoryTabs";
 
 // ─── Child Health View ────────────────────────────────────────────────────────
 
 function ChildHealthView({ child, onBack, initialSource }: { child:Child; onBack:()=>void; initialSource?: { childId: string; source: MedicalHistorySource } | null }) {
   const age = CURRENT_YEAR - child.birthYear;
-  const [tab, setTab] = useState<"tests"|"vaccines"|"dental"|"history"|"events"|"monitoring"|"ultrasound">(() => initialSource?.source.key.endsWith("labResultEntries") ? "history" : initialSource && initialSource.source.section !== "family" ? initialSource.source.section : "tests");
+  const [tab, setTab] = useState<"tests"|"vaccines"|"dental"|"history"|"events"|"monitoring"|"ultrasound"|"brief-history"|"hereditary">(() => initialSource?.source.key.endsWith("labResultEntries") ? "history" : initialSource && initialSource.source.section !== "family" ? initialSource.source.section : "tests");
   useEffect(() => {
     if (!initialSource) return;
     setTab(initialSource.source.key.endsWith("labResultEntries") ? "history" : initialSource.source.section !== "family" ? initialSource.source.section : "tests");
@@ -42,7 +43,7 @@ function ChildHealthView({ child, onBack, initialSource }: { child:Child; onBack
 
   const tabs: Array<["tests"|"vaccines"|"dental"|"history"|"events"|"monitoring"|"ultrasound", string]> = [["tests","Анализы"],["vaccines","Прививки"],["history","История"],["events","События"],["monitoring","На контроле"]];
   if (age>=5) tabs.push(["dental","Стоматолог"]);
-  tabs.push(["ultrasound","УЗИ"]);
+  tabs.push(["ultrasound","УЗИ"], ["brief-history","Краткая история болезни"], ["hereditary","Наследственные заболевания"]);
 
   if (!vaccineReady || !toothReady) return <div role="status" aria-live="polite" aria-busy="true" className="p-8 text-sm text-muted-foreground">Загрузка данных профиля…</div>;
   if (vaccineError || toothError) return <div role="alert" className="p-8 text-sm text-red-600">{vaccineError ?? toothError}</div>;
@@ -72,6 +73,8 @@ function ChildHealthView({ child, onBack, initialSource }: { child:Child; onBack
       <div id={`${tabsId}-panel-history`} role="tabpanel" aria-labelledby={`${tabsId}-tab-history`} hidden={tab !== "history"}><MedicalHistoryTab storagePrefix={`childHealth:${child.id}:`} profileId={child.id} profileLabel={child.name} onOpenSource={source => { setTab(source.section === "family" ? "history" : source.section); const target = `medical-source-${source.section}-${source.recordId}`; window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "center" }), 0); }}/><div className="mt-6"><LabResultsTab storageKey={`childHealth:${child.id}:labResultEntries`}/></div></div>
       <div id={`${tabsId}-panel-events`} role="tabpanel" aria-labelledby={`${tabsId}-tab-events`} hidden={tab !== "events"}><HealthEventsTab storageKey={`childHealth:${child.id}:healthEvents`}/></div>
       <div id={`${tabsId}-panel-monitoring`} role="tabpanel" aria-labelledby={`${tabsId}-tab-monitoring`} hidden={tab !== "monitoring"}><MonitoringTab storageKey={`childHealth:${child.id}:healthMonitoring`}/></div>
+      <div id={`${tabsId}-panel-brief-history`} role="tabpanel" aria-labelledby={`${tabsId}-tab-brief-history`} hidden={tab !== "brief-history"}><BriefIllnessHistory storageKey={`childHealth:${child.id}:illnessHistory`}/></div>
+      <div id={`${tabsId}-panel-hereditary`} role="tabpanel" aria-labelledby={`${tabsId}-tab-hereditary`} hidden={tab !== "hereditary"}><HereditaryConditions storageKey={`childHealth:${child.id}:hereditaryConditions`}/></div>
     </div>
   );
 }
