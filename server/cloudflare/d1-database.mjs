@@ -23,15 +23,15 @@ export class D1Database {
     };
   }
   async createUser(user) {
-    await this.prepare("INSERT INTO users VALUES (?, ?, ?, ?, ?)").run(user.id, user.email, user.salt, user.passwordHash, user.createdAt);
+    await this.prepare("INSERT INTO users (id,email,password_salt,password_hash,created_at,age) VALUES (?,?,?,?,?,?)").run(user.id, user.email, user.salt, user.passwordHash, user.createdAt, user.age);
   }
   async getUserByEmail(email) {
     const row = await this.prepare("SELECT * FROM users WHERE email = ?").get(email);
     return row && { ...row, password_salt: binary(row.password_salt), password_hash: binary(row.password_hash) };
   }
-  getUserById(id) { return this.prepare("SELECT id, email, created_at FROM users WHERE id = ?").get(id); }
+  getUserById(id) { return this.prepare("SELECT id, email, created_at, age FROM users WHERE id = ?").get(id); }
   createSession(hash, user, expires, created) { return this.prepare("INSERT INTO sessions VALUES (?, ?, ?, ?)").run(hash, user, expires, created); }
-  getSessionUser(hash, now = Date.now()) { return this.prepare("SELECT users.id, users.email, users.created_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?").get(hash, now); }
+  getSessionUser(hash, now = Date.now()) { return this.prepare("SELECT users.id, users.email, users.created_at, users.age FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?").get(hash, now); }
   deleteSession(hash) { return this.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hash); }
   deleteExpiredSessions(now = Date.now()) { return this.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(now); }
   async getBackup(userId) {
