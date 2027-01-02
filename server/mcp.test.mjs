@@ -173,7 +173,7 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
   assert.equal(Buffer.from(document.base64, "base64").toString(), "%PDF-1.4");
   assert.equal((await call("read_health_document", { profile: "child-a", collection: "labResultEntries", documentId: mcpRead.records[0].documents[0].id })).isError, true);
   assert.equal((await (await request("/api/data", { headers: { Cookie: bob } })).json()).revision, 1);
-  const webWrite = await send("/api/data", { payload: { ...account.payload, records: { ...account.payload.records, healthEvents: [...account.payload.records.healthEvents, { id: "from-app", date: "2026-12-28", title: "From app", description: "", kind: "other" }] } }, expectedRevision: 6, operationId: randomUUID() }, { Cookie: alice }, "PUT");
+  const webWrite = await send("/api/data", { payload: { ...account.payload, records: { ...account.payload.records, healthEvents: [...account.payload.records.healthEvents, { id: "from-app", date: "2026-12-28", title: "From app", description: "", kind: "other" }] } }, expectedRevision: 5, operationId: randomUUID() }, { Cookie: alice }, "PUT");
   assert.equal(webWrite.status, 200);
   assert.ok((await call("list_health_records", { profile: "adult", collection: "healthEvents" })).records.some(r => r.id === "from-app"));
   const trackArgs = { profile: "adult", operationId: randomUUID(), date: "2026-12-29", time: "08:15", medication: { name: "Test medicine" } };
@@ -184,7 +184,7 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
   const trackAccount = await (await request("/api/data", { headers: { Cookie: alice } })).json();
   assert.equal(trackAccount.payload.records.currentTracking[0].medication.name, "Test medicine");
   assert.equal((await call("list_health_records", { profile: "adult", collection: "currentTracking" })).records.length, 1);
-  const trackWeb = await send("/api/data", { payload: { ...trackAccount.payload, records: { ...trackAccount.payload.records, currentTracking: [...trackAccount.payload.records.currentTracking, { id: "web-track", date: "2026-12-29", time: "08:30", temperature: 36.6 }] } }, expectedRevision: 5, operationId: randomUUID() }, { Cookie: alice }, "PUT");
+  const trackWeb = await send("/api/data", { payload: { ...trackAccount.payload, records: { ...trackAccount.payload.records, currentTracking: [...trackAccount.payload.records.currentTracking, { id: "web-track", date: "2026-12-29", time: "08:30", temperature: 36.6 }] } }, expectedRevision: 6, operationId: randomUUID() }, { Cookie: alice }, "PUT");
   assert.equal(trackWeb.status, 200);
   assert.equal((await call("list_health_records", { profile: "adult", collection: "currentTracking" })).records[1].temperature, 36.6);
   const readonly = await authorize("health:read");
