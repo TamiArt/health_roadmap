@@ -524,13 +524,14 @@ export function DentalTab({
 // ─── Health Section ───────────────────────────────────────────────────────────
 
 export function HealthSection({
-  vaccineStatuses, setVaccineStatuses, onNavigate, children = [], initialTab = "tests",
+  vaccineStatuses, setVaccineStatuses, onNavigate, children = [], initialTab = "tests", profileAge,
 }: {
   vaccineStatuses: Record<string, VaccineStatus>;
   setVaccineStatuses: (v: Record<string, VaccineStatus>) => void;
   onNavigate?: (section: Section) => void;
   children?: Child[];
   initialTab?: "roadmap" | "history" | "tests" | "monitoring" | "ultrasound";
+  profileAge?: number;
 }) {
   const [tab, setTab] = useState<"roadmap"|"gynecology"|"urology"|"tests"|"ultrasound"|"vaccines"|"dental"|"events"|"monitoring"|"history"|"brief-history"|"hereditary">(initialTab);
   useEffect(() => setTab(initialTab), [initialTab]);
@@ -539,6 +540,9 @@ export function HealthSection({
   const [openIdx, setOpenIdx] = useState<number|null>(null);
   const [toothData, setToothData, toothDataReady, toothDataError, toothDataConflict] = usePersistentState<Record<number,{status:ToothStatus;note:string}>>("adultToothData", {});
   const [roadmapDone, setRoadmapDone, roadmapReady, roadmapError, roadmapConflict] = usePersistentState<Record<string, boolean>>("preventiveChecklist", {});
+  const ageStageStart: Record<string, number> = { base: 0, newborn: 0, early_child: 1, school: 6, reproductive: 17, young_adult: 17, adult: 30, thrombosis: 20, iron_deficit: 15, autoimmune: 0, gynecology: 20, urology: 45 };
+  const ageStages = profileAge === undefined ? getLabStages() : getLabStages().filter(stage => (ageStageStart[stage.id] ?? 0) <= profileAge)
+    .map(stage => ({ ...stage, current: stage.id === "newborn" ? profileAge < 1 : stage.id === "early_child" ? profileAge >= 1 && profileAge < 6 : stage.id === "school" ? profileAge >= 6 && profileAge < 17 : stage.id === "young_adult" ? profileAge >= 17 && profileAge < 30 : stage.id === "adult" ? profileAge >= 30 && profileAge <= 45 : false }));
 
   if (!toothDataReady || !roadmapReady) return <div className="p-8 text-sm text-muted-foreground">Загрузка медицинских записей…</div>;
   if (toothDataError || roadmapError) return <div role="alert" className="p-8 text-sm text-red-600">{toothDataError ?? roadmapError}</div>;
@@ -622,7 +626,10 @@ export function HealthSection({
         <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-xs leading-relaxed text-muted-foreground">Консультация уролога нужна при симптомах, проблемах мочеполовой системы, вопросах фертильности или индивидуальных факторах риска; обязательный ежегодный осмотр каждого бессимптомного мужчины не подразумевается. ПСА вынесен отдельно с возрастными точками 45, 50, 55, 60 и 64 года по российскому порядку 2026 года. <a href="https://www.kormed.ru/npa-garant/415374367/" target="_blank" rel="noreferrer" className="underline text-primary">Порядок диспансеризации РФ · 2026</a></div>
         <LabTestsTab stages={getLabStages(["urology"])} defaultGender="m" storageKey="urologyLabUploads" onOpenReport={openLabReport}/>
       </div>
-      <div id={`${tabsId}-panel-tests`} role="tabpanel" aria-labelledby={`${tabsId}-tab-tests`} hidden={tab !== "tests"}><LabTestsTab onOpenReport={openLabReport}/></div>
+      <div id={`${tabsId}-panel-tests`} role="tabpanel" aria-labelledby={`${tabsId}-tab-tests`} hidden={tab !== "tests"}>
+        {profileAge !== undefined && <p className="mb-3 rounded-xl border border-primary/15 bg-primary/5 p-3 text-xs leading-relaxed text-muted-foreground">Возраст профиля: <strong>{profileAge} лет</strong>. Показаны этапы от рождения до текущего возраста; уже внесённые результаты и документы остаются в карточках. Это ориентир для обсуждения профилактики с врачом, а не список обязательных анализов для каждого человека.</p>}
+        <LabTestsTab stages={ageStages} onOpenReport={openLabReport}/>
+      </div>
       <div id={`${tabsId}-panel-ultrasound`} role="tabpanel" aria-labelledby={`${tabsId}-tab-ultrasound`} hidden={tab !== "ultrasound"}><UltrasoundTab/></div>
       <div id={`${tabsId}-panel-vaccines`} role="tabpanel" aria-labelledby={`${tabsId}-tab-vaccines`} hidden={tab !== "vaccines"}><VaccinesTab statuses={vaccineStatuses} setStatuses={setVaccineStatuses}/></div>
       <div id={`${tabsId}-panel-dental`} role="tabpanel" aria-labelledby={`${tabsId}-tab-dental`} hidden={tab !== "dental"}>{toothDataConflict && <p role="status" className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Стоматологические записи изменены в другой вкладке. Загружена последняя сохранённая версия.</p>}<DentalTab data={toothData} onChange={setToothData}/></div>
