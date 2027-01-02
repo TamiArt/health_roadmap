@@ -16,7 +16,9 @@ test("chat dashboard renders synchronized data, pages and switches profiles thro
       if (event.source !== frame.contentWindow) return;
       const msg = event.data;
       const reply = (result: unknown) => frame.contentWindow!.postMessage({ jsonrpc:"2.0", id:msg.id, result }, "*");
-      if (msg.method === "ui/initialize") reply({ protocolVersion:"2026-01-26", hostInfo:{ name:"test", version:"1" }, hostCapabilities:{} });
+      if (msg.method === "ui/initialize") reply({ protocolVersion:"2026-01-26", hostInfo:{ name:"test", version:"1" }, hostCapabilities:{},
+        hostContext:{ theme:"light", availableDisplayModes:["inline","fullscreen"], containerDimensions:{ maxWidth:900, maxHeight:900 } } });
+      if (msg.method === "ui/request-display-mode") reply({ mode:msg.params.mode });
       if (msg.method === "ui/notifications/initialized") frame.contentWindow!.postMessage({
         jsonrpc:"2.0", method:"ui/notifications/tool-result", params:{ structuredContent:summary },
       }, "*");
@@ -32,6 +34,8 @@ test("chat dashboard renders synchronized data, pages and switches profiles thro
   }, dashboardHtml);
   const widget = page.frameLocator("iframe");
   await expect(widget.getByText("Ферритин", { exact:true })).toBeVisible();
+  await expect(widget.getByRole("button", { name:"Развернуть" })).toBeVisible();
+  await widget.getByRole("button", { name:"Развернуть" }).click();
   await expect(widget.getByText("<img src=x onerror=alert(1)>", { exact:true })).toBeVisible();
   await expect(widget.locator("img")).toHaveCount(0);
   await widget.getByRole("button", { name:"Далее" }).click();
