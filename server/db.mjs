@@ -77,7 +77,7 @@ export class AppDatabase {
   }
 
   createUser(user) {
-    this.statements.createUser.run(user.id, user.email, user.salt, user.passwordHash, user.createdAt, user.age);
+    this.statements.createUser.run(user.id, user.email, user.salt, user.passwordHash, user.createdAt, user.age ?? null);
   }
 
   getUserByEmail(email) {
