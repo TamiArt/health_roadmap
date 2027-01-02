@@ -117,6 +117,10 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
   assert.equal((await rpc("initialize", { protocolVersion: "2025-06-18" })).protocolVersion, "2025-06-18");
   const listedTools = (await rpc("tools/list", {})).tools;
   assert.equal(listedTools.length, 8);
+  const dashboardTool = listedTools.find(tool => tool.name === "get_health_dashboard");
+  assert.equal(dashboardTool._meta.ui.resourceUri, "ui://life-maps/health-dashboard-v1.html");
+  assert.equal(dashboardTool._meta["openai/outputTemplate"], dashboardTool._meta.ui.resourceUri);
+  assert.match(dashboardTool.description, /directly inside the AI conversation/i);
   assert.match(listedTools.find(tool => tool.name === "append_lab_result").description, /automatically links recognized indicator names/i);
   const browserTools = await send("/mcp", { jsonrpc: "2.0", id: 99, method: "tools/list" }, { Origin: "https://chatgpt.com", Authorization: "Bearer " + tokens.access_token });
   assert.equal(browserTools.status, 200);
