@@ -349,7 +349,10 @@ test("exposes active navigation and health tabs to assistive technology", async 
 
   const tablist = page.getByRole("tablist", { name: "Разделы навигатора здоровья" });
   const dentalTab = tablist.getByRole("tab", { name: "Стоматолог" });
-  await expect(tablist.getByRole("tab", { name: "Профилактика" })).toHaveAttribute("aria-selected", "true");
+  const activeTab = tablist.getByRole("tab", { name: "Анализы" });
+  await expect(activeTab).toHaveAttribute("aria-selected", "true");
+  await expect(activeTab).toHaveAttribute("tabindex", "0");
+  await expect(tablist.getByRole("tab", { name: "Профилактика" })).toHaveAttribute("tabindex", "-1");
   await dentalTab.click();
   await expect(dentalTab).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tabpanel", { name: "Стоматолог" })).toBeVisible();
@@ -372,6 +375,10 @@ test("supports arrow-key navigation across adult health tabs", async ({ page }) 
   const labs = tabs.getByRole("tab", { name: "Анализы" });
   const ultrasound = tabs.getByRole("tab", { name: "УЗИ" });
 
+  // The workspace opens the health section on "Анализы". Activate the
+  // first tab explicitly before checking the roving tabindex and arrow keys.
+  await prevention.click();
+  await expect(prevention).toHaveAttribute("aria-selected", "true");
   await expect(prevention).toHaveAttribute("tabindex", "0");
   await expect(labs).toHaveAttribute("tabindex", "-1");
   await prevention.focus();
@@ -536,8 +543,9 @@ test("exports a backup and restores data from a validated backup", async ({ page
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Анализы" }).click();
   await page.getByRole("button", { name: "Базовые — при рождении" }).click();
-  await expect(page.getByText("A(II) Rh+", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("06.11.2026", { exact: true }).first()).toBeVisible();
+  const restoredLabsPanel = page.getByRole("tabpanel", { name: "Анализы" });
+  await expect(restoredLabsPanel.getByText("A(II) Rh+", { exact: true })).toBeVisible();
+  await expect(restoredLabsPanel.getByText("06.11.2026", { exact: true })).toBeVisible();
 });
 
 test("shows a validation error for an invalid backup and keeps the app usable", async ({ page }) => {
@@ -601,8 +609,8 @@ test("stale tab cannot overwrite a newer lab measurement revision", async ({ pag
   await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Анализы" }).click();
-  await page.getByRole("button", { name: "Базовые — при рождении" }).click();
-  await page.getByRole("button", { name: "+ Значение" }).first().click();
+  await page.getByRole("button", { name: "Молодой взрослый" }).click();
+  await page.getByTestId("lab-test-ya4").getByRole("button", { name: "+ Значение" }).click();
   await page.getByLabel("Дата анализа").fill("2026-11-06");
   await page.getByLabel("Значение результата").fill("5.4");
   await page.getByLabel("Единицы измерения").fill("ммоль/л");
@@ -680,8 +688,8 @@ test("saves and reloads manually entered lab measurements with date and unit", a
   await openLocalWorkspace(page);
   await page.getByRole("button", { name: "Здоровье", exact: true }).click();
   await page.getByRole("tab", { name: "Анализы" }).click();
-  await page.getByRole("button", { name: "Базовые — при рождении" }).click();
-  await page.getByRole("button", { name: "+ Значение" }).first().click();
+  await page.getByRole("button", { name: "Молодой взрослый" }).click();
+  await page.getByTestId("lab-test-ya4").getByRole("button", { name: "+ Значение" }).click();
   await page.getByLabel("Дата анализа").fill("2026-11-06");
   await page.getByLabel("Значение результата").fill("5.4");
   await page.getByLabel("Единицы измерения").fill("ммоль/л");
