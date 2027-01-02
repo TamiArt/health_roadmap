@@ -31,7 +31,8 @@ jobs:
           node-version: 22
           package-manager-cache: false
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        # npm has no cache-dir config; remove an externally injected npm_config_cache_dir.
+        run: env -u npm_config_cache_dir npm ci --no-audit --no-fund
       - name: TypeScript check
         run: npm run typecheck
       - name: Project structure check
