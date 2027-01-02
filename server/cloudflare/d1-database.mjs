@@ -30,6 +30,7 @@ export class D1Database {
     return row && { ...row, password_salt: binary(row.password_salt), password_hash: binary(row.password_hash) };
   }
   getUserById(id) { return this.prepare("SELECT id, email, created_at, age FROM users WHERE id = ?").get(id); }
+  updateUserAge(id, age) { return this.prepare("UPDATE users SET age = ? WHERE id = ?").run(age, id); }
   createSession(hash, user, expires, created) { return this.prepare("INSERT INTO sessions VALUES (?, ?, ?, ?)").run(hash, user, expires, created); }
   getSessionUser(hash, now = Date.now()) { return this.prepare("SELECT users.id, users.email, users.created_at, users.age FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?").get(hash, now); }
   deleteSession(hash) { return this.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hash); }
