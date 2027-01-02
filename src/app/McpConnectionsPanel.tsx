@@ -56,6 +56,7 @@ export function McpConnectionsPanel({ standalone = false, accountId }: { standal
           catch { setMessage("Выделите и скопируйте URL вручную."); }
         }}>Копировать URL</button>
         <p className="text-muted-foreground">В MCP-клиенте выберите URL сервера (Streamable HTTP), авторизацию OAuth и вставьте адрес. Войдите с почтой и паролем Life Maps и подтвердите доступ. Токен вручную не нужен. Используйте адрес с /mcp, а не адрес главной страницы сайта.</p>
+        <p className="rounded-lg border border-border bg-muted/40 p-3 text-foreground">Чтобы открыть интерфейс прямо в ChatGPT, после подключения напишите в чате: <strong>«Открой приложение Life Maps»</strong> или <strong>«Покажи мой дашборд здоровья»</strong>. Дашборд появится в сообщении, если подключённый MCP-клиент поддерживает MCP Apps.</p>
         {status.fallbackUrl && <p className="text-muted-foreground">Резервный адрес MCP (прямое подключение к серверу): <a className="underline break-all" href={status.fallbackUrl}>{status.fallbackUrl}</a>. <button type="button" className="underline" onClick={async () => {
           try { await navigator.clipboard.writeText(status.fallbackUrl!); setMessage("Резервный URL скопирован."); }
           catch { setMessage("Скопируйте резервный URL вручную."); }
