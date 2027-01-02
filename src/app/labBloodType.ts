@@ -16,3 +16,13 @@ export function validateBloodTypeResult(group: string, rhFactor: string, date: s
   }
   return validateLabMeasurement(group, date, rhFactor);
 }
+
+/** Human-readable presentation for the two structured values saved in a measurement. */
+export function formatBloodTypeResult(group: string, rhFactor: string): string {
+  const groupLabel: Record<string, string> = { "1": "I (1)", "2": "II (2)", "3": "III (3)", "4": "IV (4)" };
+  const rhLabel: Record<string, string> = {
+    положительный: "Rh+",
+    отрицательный: "Rh−",
+  };
+  return `${groupLabel[group] ?? group} · ${rhLabel[rhFactor] ?? rhFactor}`;
+}
