@@ -66,7 +66,7 @@ function ChildHealthView({ child, onBack, initialSource }: { child:Child; onBack
           <button key={id} id={`${tabsId}-tab-${id}`} type="button" role="tab" aria-selected={tab===id} aria-controls={`${tabsId}-panel-${id}`} tabIndex={tab===id ? 0 : -1} onKeyDown={handleTabListKeyDown} onClick={() => setTab(id)} className={`flex-1 min-w-[88px] py-1.5 text-xs rounded-md transition-all font-medium ${tab===id?"bg-card shadow-sm text-foreground":"text-muted-foreground hover:text-foreground"}`}>{label}</button>
         ))}
       </div>
-      <div id={`${tabsId}-panel-tests`} role="tabpanel" aria-labelledby={`${tabsId}-tab-tests`} hidden={tab !== "tests"}><LabTestsTab stages={stages} defaultGender="f" storageKey={`childHealth:${child.id}:labUploads`} reportStorageKey={`childHealth:${child.id}:labResultEntries`} onOpenReport={id => { setTab("history"); window.setTimeout(() => document.getElementById(`medical-source-tests-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 0); }}/></div>
+      <div id={`${tabsId}-panel-tests`} role="tabpanel" aria-labelledby={`${tabsId}-tab-tests`} hidden={tab !== "tests"}><LabTestsTab stages={stages} defaultGender={child.gender ?? "f"} storageKey={`childHealth:${child.id}:labUploads`} reportStorageKey={`childHealth:${child.id}:labResultEntries`} onOpenReport={id => { setTab("history"); window.setTimeout(() => document.getElementById(`medical-source-tests-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 0); }}/></div>
       <div id={`${tabsId}-panel-vaccines`} role="tabpanel" aria-labelledby={`${tabsId}-tab-vaccines`} hidden={tab !== "vaccines"}><VaccinesTab statuses={vaccineStatuses} setStatuses={setVaccineStatuses} filterAge={age} recordsStorageKey={`childHealth:${child.id}:vaccineRecords`}/></div>
       {age>=5 && <div id={`${tabsId}-panel-dental`} role="tabpanel" aria-labelledby={`${tabsId}-tab-dental`} hidden={tab !== "dental"}>{toothConflict && <p role="status" className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Стоматологические записи изменены в другой вкладке. Загружена последняя сохранённая версия.</p>}<DentalTab data={toothData} onChange={setToothData}/></div>}
       <div id={`${tabsId}-panel-ultrasound`} role="tabpanel" aria-labelledby={`${tabsId}-tab-ultrasound`} hidden={tab !== "ultrasound"}><UltrasoundTab storageKey={`childHealth:${child.id}:ultrasoundRecords`}/></div>
@@ -108,7 +108,7 @@ export function FamilySection() {
   const [showAddChild, setShowAddChild] = useState(false);
   const [showAddEvent, setShowAddEvent] = useState(false);
   const [mForm, setMForm] = useState({ name:"", relation:"", age:"", emoji:"👤", gender:"f" as "f"|"m" });
-  const [cForm, setCForm] = useState({ name:"", birthYear:"", emoji:"👶" });
+  const [cForm, setCForm] = useState({ name:"", birthYear:"", emoji:"👶", gender:"f" as "f"|"m" });
   const [eForm, setEForm] = useState({ date:"", title:"", emoji:"📅", recurringYearly:true, reminderEnabled:true, leadDays:"1", time:"09:00" });
   const [notificationSettings, setNotificationSettings, notificationSettingsReady] = usePersistentState<{ enabled: boolean }>("notificationSettings", { enabled: false });
   const familyReminders = useMemo(() => events.map(event => ({ id:event.id, title:event.title, notificationTitle:"Памятная дата", date:event.date, enabled:event.reminder?.enabled ?? false, leadDays:event.reminder?.leadDays ?? 0, time:event.reminder?.time ?? "09:00", recurringYearly:event.recurringYearly ?? false })), [events]);
@@ -134,8 +134,8 @@ export function FamilySection() {
     if (!isValidRequiredText(name, 80)) { setFormError("Укажите имя ребёнка (не более 80 символов)."); return; }
     if (birthYear === null) { setFormError(`Год рождения должен быть целым числом от 1900 до ${CURRENT_YEAR}.`); return; }
     if (cForm.emoji.length > 16) { setFormError("Слишком длинное значение эмодзи."); return; }
-    setChildren(p => [...p, { id:createId(), name, birthYear, emoji:cForm.emoji.trim() || "👶" }]);
-    setCForm({ name:"", birthYear:"", emoji:"👶" }); setShowAddChild(false); setFormError(null);
+    setChildren(p => [...p, { id:createId(), name, birthYear, emoji:cForm.emoji.trim() || "👶", gender:cForm.gender }]);
+    setCForm({ name:"", birthYear:"", emoji:"👶", gender:"f" }); setShowAddChild(false); setFormError(null);
   }
 
   async function deleteChild(child: Child) {
@@ -246,6 +246,7 @@ export function FamilySection() {
             <input aria-label="Эмодзи ребёнка" value={cForm.emoji} onChange={e=>setCForm(f=>({...f,emoji:e.target.value}))} placeholder="Emoji 👶" maxLength={16} className={INP}/>
           </div>
           <input aria-label="Год рождения ребёнка" value={cForm.birthYear} onChange={e=>setCForm(f=>({...f,birthYear:e.target.value}))} placeholder="Год рождения (2022)" type="number" min={1900} max={CURRENT_YEAR} step={1} required className={`${INP} mb-3`}/>
+          <label className="mb-3 block text-xs text-muted-foreground">Пол для подбора анализов<select aria-label="Пол ребёнка" value={cForm.gender} onChange={e=>setCForm(f=>({...f,gender:e.target.value as "f"|"m"}))} className={INP}><option value="f">Женский</option><option value="m">Мужской</option></select></label>
           {formError && <p role="alert" className="mb-2 text-xs text-red-600">{formError}</p>}
           <div className="flex gap-2 justify-end">
             <button onClick={()=>setShowAddChild(false)} className="text-xs px-3 py-1.5 border border-border rounded-lg text-muted-foreground">Отмена</button>
