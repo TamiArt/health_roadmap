@@ -11,7 +11,7 @@ import { usePersistentState } from "./storage";
 import { HealthEventsTab, MonitoringTab } from "./HealthTrackingTabs";
 import { LabResultsTab } from "./LabResultsTab";
 import type { LabResultEntry } from "./healthRecords";
-import { projectLabResults } from "./labResultProjection";
+import { getLabIndicatorSearchTerms, projectLabResults } from "./labResultProjection";
 import { LabIndicatorTrend } from "./LabIndicatorTrend";
 import { MedicalHistoryTab } from "./MedicalHistoryTab";
 import { VaccinesTab } from "./VaccinesTab";
@@ -206,7 +206,7 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
       const measurementMatch = (measurements[test.id] ?? []).some(item =>
         [item.value, item.unit, item.date].some(value => value.toLocaleLowerCase("ru").includes(normalizedSearch)));
       const reportMatch = (projected.get(test.id) ?? []).some(item =>
-        [item.name, String(item.value), item.unit, item.date, item.reportName].some(value => value.toLocaleLowerCase("ru").includes(normalizedSearch)));
+        [item.name, ...getLabIndicatorSearchTerms(item.name), String(item.value), item.unit, item.date, item.reportName].some(value => value.toLocaleLowerCase("ru").includes(normalizedSearch)));
       const uploadMatch = (uploads[test.id] ?? []).some(item =>
         [item.name, item.date].some(value => value.toLocaleLowerCase("ru").includes(normalizedSearch)));
       return [test.name, test.what, test.frequency].some(value => value.toLocaleLowerCase("ru").includes(normalizedSearch)) ||
