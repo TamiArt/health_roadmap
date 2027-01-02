@@ -9,6 +9,8 @@ import { createId, validateLabMeasurement, validateLabUpload } from "./shared";
 import { usePersistentState } from "./storage";
 import { HealthEventsTab, MonitoringTab } from "./HealthTrackingTabs";
 import { LabResultsTab } from "./LabResultsTab";
+import type { LabResultEntry } from "./healthRecords";
+import { projectLabResults } from "./labResultProjection";
 import { LabIndicatorTrend } from "./LabIndicatorTrend";
 import { MedicalHistoryTab } from "./MedicalHistoryTab";
 import { VaccinesTab } from "./VaccinesTab";
@@ -17,7 +19,8 @@ import { UltrasoundTab } from "./UltrasoundTab";
 
 // ─── Lab Tests Tab ────────────────────────────────────────────────────────────
 
-export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUploads" }: { stages?: LifeStage[]; defaultGender?: "f"|"m"; storageKey?: string }) {
+export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUploads", reportStorageKey = "labResultEntries", onOpenReport }: { stages?: LifeStage[]; defaultGender?: "f"|"m"; storageKey?: string; reportStorageKey?: string; onOpenReport?: (id: string) => void }) {
+  const [reports, , reportsReady, reportsError] = usePersistentState<LabResultEntry[]>(reportStorageKey, []);
   const [gender, setGender] = useState<"f"|"m">(defaultGender);
   const [openStage, setOpenStage] = useState<string|null>(null);
   const [uploads, setUploads, uploadsReady, uploadsError, uploadsConflict] = usePersistentState<Record<string, UploadedResult[]>>(storageKey, {});
@@ -70,6 +73,7 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
     })),
   } : null;
   const allStages = customStage ? [...baseStages, customStage] : baseStages;
+  const projected = projectLabResults(allStages, reportsReady && !reportsError ? reports : []);
   const currentDate = new Date();
   const todayIsoDate = `${currentDate.getFullYear()}-${String(currentDate.getMonth()+1).padStart(2,"0")}-${String(currentDate.getDate()).padStart(2,"0")}`;
 
@@ -197,10 +201,12 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
       if (!normalizedSearch) return true;
       const measurementMatch = (measurements[test.id] ?? []).some(item =>
         [item.value, item.unit, item.date].some(value => value.toLocaleLowerCase("ru").includes(normalizedSearch)));
+      const reportMatch = (projected.get(test.id) ?? []).some(item =>
+        [item.name, String(item.value), item.unit, item.date, item.reportName].some(value => value.toLocaleLowerCase("ru").includes(normalizedSearch)));
       const uploadMatch = (uploads[test.id] ?? []).some(item =>
         [item.name, item.date].some(value => value.toLocaleLowerCase("ru").includes(normalizedSearch)));
       return [test.name, test.what, test.frequency].some(value => value.toLocaleLowerCase("ru").includes(normalizedSearch)) ||
-        measurementMatch || uploadMatch;
+        measurementMatch || uploadMatch || reportMatch;
     }),
   })).filter(stage => stage.tests.length > 0);
   const total = visibleStages.reduce((n,s) => n + s.tests.length, 0);
@@ -209,6 +215,8 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
     <div>
       <input ref={fileRef} type="file" aria-label="Загрузить результат анализа" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif,.pdf" className="hidden" onChange={handleFile} />
       {(uploadError || uploadsError || measurementsError || customTestsError) && <p role="alert" className="mb-3 text-xs text-red-600">{uploadError ?? uploadsError ?? measurementsError ?? customTestsError}</p>}
+      {reportsError && <p role="alert" className="mb-3 text-xs text-red-600">Не удалось загрузить результаты из истории: {reportsError}</p>}
+      {!reportsReady && !reportsError && <p role="status" className="mb-3 text-xs text-muted-foreground">Загружаются результаты из истории…</p>}
       {(uploadsConflict || measurementsConflict || customTestsConflict) && <p role="status" aria-live="polite" className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Данные были изменены в другой вкладке. Загружена последняя сохранённая версия; ваше изменение не сохранено — повторите его.</p>}
       <div className="mb-3">
         <button type="button" onClick={() => setShowCustomTestForm(open => !open)} disabled={!customTestsReady || !!customTestsError}
@@ -259,7 +267,7 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
           const filtered = stage.tests.filter(t => t.gender==="all"||t.gender===gender);
           if (!filtered.length) return null;
           const isOpen = openStage===stage.id;
-          const uploadedCount = filtered.reduce((n,t) => n+(uploads[t.id]?.length??0)+(measurements[t.id]?.length??0), 0);
+          const uploadedCount = filtered.reduce((n,t) => n+(uploads[t.id]?.length??0)+(measurements[t.id]?.length??0)+(projected.get(t.id)?.length??0), 0);
           return (
             <div key={stage.id} className={`bg-card rounded-xl border overflow-hidden ${stage.pinned?"border-amber-300/60":stage.current?"border-primary/30":"border-border"}`}>
               <button onClick={() => setOpenStage(isOpen?null:stage.id)} className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-muted/30 transition-colors text-left">
@@ -286,6 +294,7 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
                   {filtered.map(test => {
                     const ups = uploads[test.id]??[];
                     const values = measurements[test.id]??[];
+                    const reportValues = projected.get(test.id) ?? [];
                     const isRec = test.priority === "r";
                     const isIndicated = test.priority === "i";
                     return (
@@ -303,8 +312,20 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">{test.what}</p>
                             <p className="text-[11px] text-muted-foreground/70 mt-1 italic" style={{ fontFamily:"'DM Mono', monospace" }}>{test.frequency}</p>
-                            {(ups.length>0 || values.length>0) && (
+                            {(ups.length>0 || values.length>0 || reportValues.length>0) && (
                               <div className="mt-2 space-y-1">
+                                {reportValues.map(item => (
+                                  <div key={`${item.reportId}:${item.id}`} className="bg-emerald-50/70 rounded-lg px-3 py-2 space-y-1">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="text-xs font-semibold text-foreground">{item.value}{item.unit ? ` ${item.unit}` : ""}</span>
+                                      <span className="text-[10px] text-muted-foreground">{new Date(`${item.date}T00:00:00`).toLocaleDateString("ru-RU")}</span>
+                                    </div>
+                                    {item.referenceRange && <p className="text-[10px] text-muted-foreground">Референс: {item.referenceRange}</p>}
+                                    <div className="text-[10px] text-muted-foreground break-words">
+                                      {onOpenReport ? <button type="button" onClick={() => onOpenReport(item.reportId)} className="text-primary underline">Из истории анализов</button> : "Из истории анализов"} · {item.reportName}
+                                    </div>
+                                  </div>
+                                ))}
                                 {values.map(item => (
                                   <div key={item.id} id={`medical-source-tests-${item.id}`} className="flex items-center gap-2 bg-emerald-50/70 rounded-lg px-3 py-2">
                                     <span className="text-xs font-semibold text-foreground flex-1 min-w-0">{item.value}{item.unit ? ` ${item.unit}` : ""}</span>
@@ -497,6 +518,11 @@ export function HealthSection({
   if (!toothDataReady || !roadmapReady) return <div className="p-8 text-sm text-muted-foreground">Загрузка медицинских записей…</div>;
   if (toothDataError || roadmapError) return <div role="alert" className="p-8 text-sm text-red-600">{toothDataError ?? roadmapError}</div>;
 
+  function openLabReport(id: string) {
+    setTab("history");
+    window.setTimeout(() => document.getElementById(`medical-source-tests-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+  }
+
   return (
     <div className="mx-auto w-full max-w-xl p-4 sm:p-8">
       <h1 className="text-2xl font-bold text-foreground mb-1" style={{ fontFamily:"'Playfair Display', serif" }}>Навигатор здоровья</h1>
@@ -565,13 +591,13 @@ export function HealthSection({
       </div>
       <div id={`${tabsId}-panel-gynecology`} role="tabpanel" aria-labelledby={`${tabsId}-tab-gynecology`} hidden={tab !== "gynecology"}>
         <div className="mb-4 rounded-xl border border-pink-200 bg-pink-50/60 p-4 text-xs leading-relaxed text-muted-foreground">Осмотр акушера-гинеколога предусмотрен в российском порядке профилактического осмотра ежегодно с 18 лет. Цитология добавлена в личный план с 20 лет по вашему запросу; в официальных программах возраст начала может отличаться. УЗИ и гормональные панели не являются обязательными ежегодными анализами для всех. <a href="https://www.kormed.ru/npa-garant/415374367/" target="_blank" rel="noreferrer" className="underline text-primary">Порядок диспансеризации РФ · 2026</a></div>
-        <LabTestsTab stages={getLabStages(["gynecology"])} defaultGender="f" storageKey="gynecologyLabUploads"/>
+        <LabTestsTab stages={getLabStages(["gynecology"])} defaultGender="f" storageKey="gynecologyLabUploads" onOpenReport={openLabReport}/>
       </div>
       <div id={`${tabsId}-panel-urology`} role="tabpanel" aria-labelledby={`${tabsId}-tab-urology`} hidden={tab !== "urology"}>
         <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-xs leading-relaxed text-muted-foreground">Консультация уролога нужна при симптомах, проблемах мочеполовой системы, вопросах фертильности или индивидуальных факторах риска; обязательный ежегодный осмотр каждого бессимптомного мужчины не подразумевается. ПСА вынесен отдельно с возрастными точками 45, 50, 55, 60 и 64 года по российскому порядку 2026 года. <a href="https://www.kormed.ru/npa-garant/415374367/" target="_blank" rel="noreferrer" className="underline text-primary">Порядок диспансеризации РФ · 2026</a></div>
-        <LabTestsTab stages={getLabStages(["urology"])} defaultGender="m" storageKey="urologyLabUploads"/>
+        <LabTestsTab stages={getLabStages(["urology"])} defaultGender="m" storageKey="urologyLabUploads" onOpenReport={openLabReport}/>
       </div>
-      <div id={`${tabsId}-panel-tests`} role="tabpanel" aria-labelledby={`${tabsId}-tab-tests`} hidden={tab !== "tests"}><LabTestsTab/></div>
+      <div id={`${tabsId}-panel-tests`} role="tabpanel" aria-labelledby={`${tabsId}-tab-tests`} hidden={tab !== "tests"}><LabTestsTab onOpenReport={openLabReport}/></div>
       <div id={`${tabsId}-panel-ultrasound`} role="tabpanel" aria-labelledby={`${tabsId}-tab-ultrasound`} hidden={tab !== "ultrasound"}><UltrasoundTab/></div>
       <div id={`${tabsId}-panel-vaccines`} role="tabpanel" aria-labelledby={`${tabsId}-tab-vaccines`} hidden={tab !== "vaccines"}><VaccinesTab statuses={vaccineStatuses} setStatuses={setVaccineStatuses}/></div>
       <div id={`${tabsId}-panel-dental`} role="tabpanel" aria-labelledby={`${tabsId}-tab-dental`} hidden={tab !== "dental"}>{toothDataConflict && <p role="status" className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">Стоматологические записи изменены в другой вкладке. Загружена последняя сохранённая версия.</p>}<DentalTab data={toothData} onChange={setToothData}/></div>
