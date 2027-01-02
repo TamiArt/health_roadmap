@@ -21,7 +21,7 @@ import { BriefIllnessHistory, HereditaryConditions } from "./PersonalMedicalHist
 
 // ─── Lab Tests Tab ────────────────────────────────────────────────────────────
 
-export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUploads", reportStorageKey = "labResultEntries", onOpenReport }: { stages?: LifeStage[]; defaultGender?: "f"|"m"; storageKey?: string; reportStorageKey?: string; onOpenReport?: (id: string) => void }) {
+export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUploads", reportStorageKey = "labResultEntries", onOpenReport, allowGenderSelection = false }: { stages?: LifeStage[]; defaultGender?: "f"|"m"; storageKey?: string; reportStorageKey?: string; onOpenReport?: (id: string) => void; allowGenderSelection?: boolean }) {
   const accordionId = useId();
   const [reports, , reportsReady, reportsError] = usePersistentState<LabResultEntry[]>(reportStorageKey, []);
   const [gender, setGender] = useState<"f"|"m">(defaultGender);
@@ -250,7 +250,7 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
           </form>
         )}
       </div>
-      {!stages && (
+      {(!stages || allowGenderSelection) && (
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
           <div className="flex gap-1 p-1 bg-muted rounded-lg">
             <button onClick={() => setGender("f")} className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${gender==="f"?"bg-card shadow-sm text-foreground":"text-muted-foreground"}`}>♀ Женщина</button>
@@ -628,7 +628,7 @@ export function HealthSection({
       </div>
       <div id={`${tabsId}-panel-tests`} role="tabpanel" aria-labelledby={`${tabsId}-tab-tests`} hidden={tab !== "tests"}>
         {profileAge !== undefined && <p className="mb-3 rounded-xl border border-primary/15 bg-primary/5 p-3 text-xs leading-relaxed text-muted-foreground">Возраст профиля: <strong>{profileAge} лет</strong>. Показаны этапы от рождения до текущего возраста; уже внесённые результаты и документы остаются в карточках. Это ориентир для обсуждения профилактики с врачом, а не список обязательных анализов для каждого человека.</p>}
-        <LabTestsTab stages={ageStages} onOpenReport={openLabReport}/>
+        <LabTestsTab stages={ageStages} allowGenderSelection onOpenReport={openLabReport}/>
       </div>
       <div id={`${tabsId}-panel-ultrasound`} role="tabpanel" aria-labelledby={`${tabsId}-tab-ultrasound`} hidden={tab !== "ultrasound"}><UltrasoundTab/></div>
       <div id={`${tabsId}-panel-vaccines`} role="tabpanel" aria-labelledby={`${tabsId}-tab-vaccines`} hidden={tab !== "vaccines"}><VaccinesTab statuses={vaccineStatuses} setStatuses={setVaccineStatuses}/></div>
