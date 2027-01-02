@@ -172,7 +172,7 @@ export function FamilySection() {
       <div className="grid grid-cols-2 gap-3 mb-3">
         {members.map(m => (
           <motion.div key={m.id} role="button" tabIndex={editMode ? -1 : 0} onClick={() => { if (!editMode) setViewingAdult(m); }} onKeyDown={event => { if (!editMode && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setViewingAdult(m); } }} aria-label={"Открыть медицинский профиль: " + m.name} className="relative cursor-pointer bg-card border border-border rounded-xl p-4 text-center hover:border-primary/40 transition-colors">
-            {editMode && <div className="absolute top-1.5 right-1.5"><DelBtn onClick={() => setMembers(p=>p.filter(x=>x.id!==m.id))}/></div>}
+            {editMode && <span className="absolute top-1.5 right-1.5 text-[9px] text-muted-foreground">Профиль</span>}
             <div className="text-3xl mb-2">{m.emoji}</div>
             <p className="text-xs font-semibold text-foreground">{m.name}</p>
             <p className="text-[10px] text-muted-foreground mt-0.5">{m.relation}</p>
