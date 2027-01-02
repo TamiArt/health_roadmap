@@ -6,6 +6,7 @@ import { getLabStages } from "./labCatalog";
 import type { LifeStage } from "./labCatalog";
 import type { Child, DentalRecord, ToothStatus, UploadedResult, LabMeasurement, Section, VaccineStatus } from "./models";
 import { createId, validateLabMeasurement, validateLabUpload } from "./shared";
+import { validateBloodTypeResult } from "./labBloodType";
 import { usePersistentState } from "./storage";
 import { HealthEventsTab, MonitoringTab } from "./HealthTrackingTabs";
 import { LabResultsTab } from "./LabResultsTab";
@@ -159,7 +160,10 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
   function saveMeasurement(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!measurementTestId || !measurementsReady || measurementsError) return;
-    const validationError = validateLabMeasurement(measurementValue, measurementDate, measurementUnit);
+    const isBloodType = measurementTestId === "b1";
+    const validationError = isBloodType
+      ? validateBloodTypeResult(measurementValue, measurementUnit, measurementDate)
+      : validateLabMeasurement(measurementValue, measurementDate, measurementUnit);
     if (validationError) { setMeasurementError(validationError); return; }
     const record: LabMeasurement = { id: editingMeasurementId ?? createId(), date: measurementDate, value: measurementValue.trim(), unit: measurementUnit.trim() };
     setMeasurements(prev => ({
@@ -368,12 +372,31 @@ export function LabTestsTab({ stages, defaultGender = "f", storageKey = "labUplo
                               <label className="text-[11px] text-muted-foreground">Дата анализа
                                 <input aria-label="Дата анализа" type="date" max={todayIsoDate} value={measurementDate} onChange={event => setMeasurementDate(event.target.value)} required className="mt-1 w-full min-w-0 text-xs px-2 py-1.5 rounded border border-border bg-card text-foreground"/>
                               </label>
-                              <label className="text-[11px] text-muted-foreground">Значение
-                                <input aria-label="Значение результата" type="text" maxLength={40} value={measurementValue} onChange={event => setMeasurementValue(event.target.value)} placeholder="Например, 5.4" required className="mt-1 w-full min-w-0 text-xs px-2 py-1.5 rounded border border-border bg-card text-foreground"/>
-                              </label>
-                              <label className="text-[11px] text-muted-foreground">Единицы измерения
-                                <input aria-label="Единицы измерения" type="text" maxLength={20} value={measurementUnit} onChange={event => setMeasurementUnit(event.target.value)} placeholder="ммоль/л" className="mt-1 w-full min-w-0 text-xs px-2 py-1.5 rounded border border-border bg-card text-foreground"/>
-                              </label>
+                              {measurementTestId === "b1" ? <>
+                                <label className="text-[11px] text-muted-foreground">Группа крови
+                                  <select aria-label="Группа крови" value={measurementValue} onChange={event => setMeasurementValue(event.target.value)} required className="mt-1 w-full min-w-0 text-xs px-2 py-1.5 rounded border border-border bg-card text-foreground">
+                                    <option value="">Выберите группу</option>
+                                    <option value="1">I (1)</option>
+                                    <option value="2">II (2)</option>
+                                    <option value="3">III (3)</option>
+                                    <option value="4">IV (4)</option>
+                                  </select>
+                                </label>
+                                <label className="text-[11px] text-muted-foreground">Резус-фактор
+                                  <select aria-label="Резус-фактор" value={measurementUnit} onChange={event => setMeasurementUnit(event.target.value)} required className="mt-1 w-full min-w-0 text-xs px-2 py-1.5 rounded border border-border bg-card text-foreground">
+                                    <option value="">Выберите резус-фактор</option>
+                                    <option value="положительный">Положительный (+)</option>
+                                    <option value="отрицательный">Отрицательный (−)</option>
+                                  </select>
+                                </label>
+                              </> : <>
+                                <label className="text-[11px] text-muted-foreground">Значение
+                                  <input aria-label="Значение результата" type="text" maxLength={40} value={measurementValue} onChange={event => setMeasurementValue(event.target.value)} placeholder="Например, 5.4" required className="mt-1 w-full min-w-0 text-xs px-2 py-1.5 rounded border border-border bg-card text-foreground"/>
+                                </label>
+                                <label className="text-[11px] text-muted-foreground">Единицы измерения
+                                  <input aria-label="Единицы измерения" type="text" maxLength={20} value={measurementUnit} onChange={event => setMeasurementUnit(event.target.value)} placeholder="ммоль/л" className="mt-1 w-full min-w-0 text-xs px-2 py-1.5 rounded border border-border bg-card text-foreground"/>
+                                </label>
+                              </>}
                             </div>
                             {measurementError && <p role="alert" className="text-xs text-red-600">{measurementError}</p>}
                             <div className="flex justify-end gap-2">
