@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { usePersistentState } from "./storage";
 import { createId } from "./shared";
@@ -21,7 +21,7 @@ export function BriefIllnessHistory({ storageKey = "illnessHistory" }: { storage
   const [open, setOpen] = useState(false);
   if (!ready) return <p role="status" className="text-xs text-muted-foreground">Загрузка истории болезни…</p>;
   if (error) return <p role="alert" className="text-xs text-red-600">{error}</p>;
-  function save(event: React.FormEvent) {
+  function save(event: FormEvent) {
     event.preventDefault();
     const name = title.trim(), summary = details.trim(), doctor = conclusion.trim();
     if (!name || name.length > 160 || summary.length > 2000 || doctor.length > 2000) return;
@@ -52,7 +52,7 @@ export function HereditaryConditions({ storageKey = "hereditaryConditions" }: { 
   const [open, setOpen] = useState(false);
   if (!ready) return <p role="status" className="text-xs text-muted-foreground">Загрузка семейного анамнеза…</p>;
   if (error) return <p role="alert" className="text-xs text-red-600">{error}</p>;
-  function save(event: React.FormEvent) {
+  function save(event: FormEvent) {
     event.preventDefault();
     const disease = condition.trim(), operation = procedures.trim(), comment = notes.trim();
     if (!disease && !operation && !comment) return;
