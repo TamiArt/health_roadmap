@@ -7,7 +7,7 @@ const ALLOWED_KEYS = new Set([
   "healthEvents", "healthMonitoring", "currentTracking", "labResultEntries", "syncTombstones", "notificationSettings", "calendarEvents",
   "illnessHistory", "hereditaryConditions",
 ]);
-const CHILD_KEY = /^childHealth:([a-zA-Z0-9_-]+):(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|ultrasoundRecords|healthEvents|healthMonitoring|labResultEntries|calendarEvents|illnessHistory)$/;
+const CHILD_KEY = /^childHealth:([a-zA-Z0-9_-]+):(vaccineStatuses|vaccineRecords|toothData|labUploads|labMeasurements|labCustomTests|gynecologyLabUploads|gynecologyLabMeasurements|gynecologyLabCustomTests|urologyLabUploads|urologyLabMeasurements|urologyLabCustomTests|ultrasoundRecords|healthEvents|healthMonitoring|labResultEntries|calendarEvents|illnessHistory|hereditaryConditions)$/;
 const ARRAY_KEYS = new Set(["lifeEvents", "familyMembers", "children", "familyEvents", "healthEvents", "healthMonitoring", "currentTracking", "vaccineRecords", "calendarEvents", "labCustomTests", "gynecologyLabCustomTests", "urologyLabCustomTests", "ultrasoundRecords", "illnessHistory", "hereditaryConditions"]);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
