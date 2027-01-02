@@ -17,6 +17,7 @@ import { MedicalHistoryTab } from "./MedicalHistoryTab";
 import { VaccinesTab } from "./VaccinesTab";
 import { handleTabListKeyDown } from "./tabNavigation";
 import { UltrasoundTab } from "./UltrasoundTab";
+import { BriefIllnessHistory, HereditaryConditions } from "./PersonalMedicalHistoryTabs";
 
 // ─── Lab Tests Tab ────────────────────────────────────────────────────────────
 
@@ -531,10 +532,10 @@ export function HealthSection({
   children?: Child[];
   initialTab?: "roadmap" | "history" | "tests" | "monitoring" | "ultrasound";
 }) {
-  const [tab, setTab] = useState<"roadmap"|"gynecology"|"urology"|"tests"|"ultrasound"|"vaccines"|"dental"|"events"|"monitoring"|"history">(initialTab);
+  const [tab, setTab] = useState<"roadmap"|"gynecology"|"urology"|"tests"|"ultrasound"|"vaccines"|"dental"|"events"|"monitoring"|"history"|"brief-history"|"hereditary">(initialTab);
   useEffect(() => setTab(initialTab), [initialTab]);
   const tabsId = useId();
-  const tabs = [["roadmap","Профилактика"],["gynecology","Гинеколог"],["urology","Уролог"],["tests","Анализы"],["ultrasound","УЗИ"],["vaccines","Прививки"],["dental","Стоматолог"],["events","События"],["monitoring","На контроле"],["history","История"]] as const;
+  const tabs = [["roadmap","Профилактика"],["gynecology","Гинеколог"],["urology","Уролог"],["tests","Анализы"],["ultrasound","УЗИ"],["vaccines","Прививки"],["dental","Стоматолог"],["events","События"],["monitoring","На контроле"],["history","История"],["brief-history","Краткая история болезни"],["hereditary","Наследственные заболевания"]] as const;
   const [openIdx, setOpenIdx] = useState<number|null>(null);
   const [toothData, setToothData, toothDataReady, toothDataError, toothDataConflict] = usePersistentState<Record<number,{status:ToothStatus;note:string}>>("adultToothData", {});
   const [roadmapDone, setRoadmapDone, roadmapReady, roadmapError, roadmapConflict] = usePersistentState<Record<string, boolean>>("preventiveChecklist", {});
@@ -628,6 +629,8 @@ export function HealthSection({
       <div id={`${tabsId}-panel-events`} role="tabpanel" aria-labelledby={`${tabsId}-tab-events`} hidden={tab !== "events"}><HealthEventsTab/></div>
       <div id={`${tabsId}-panel-monitoring`} role="tabpanel" aria-labelledby={`${tabsId}-tab-monitoring`} hidden={tab !== "monitoring"}><MonitoringTab/></div>
       <div id={`${tabsId}-panel-history`} role="tabpanel" aria-labelledby={`${tabsId}-tab-history`} hidden={tab !== "history"}><MedicalHistoryTab otherProfiles={children} onOpenSource={(source, sourceProfileId) => { const target = `medical-source-${source.section}-${source.recordId}`; if (sourceProfileId !== "adult") { onNavigate?.("family"); window.setTimeout(() => window.dispatchEvent(new CustomEvent("life-maps:open-child-history-source", { detail: { childId: sourceProfileId, source } })), 500); return; } if (source.section === "family") onNavigate?.("family"); else setTab(source.section); window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "center" }), source.section === "family" ? 500 : 0); }}/><div className="mt-6"><LabResultsTab/></div></div>
+      <div id={`${tabsId}-panel-brief-history`} role="tabpanel" aria-labelledby={`${tabsId}-tab-brief-history`} hidden={tab !== "brief-history"}><BriefIllnessHistory/></div>
+      <div id={`${tabsId}-panel-hereditary`} role="tabpanel" aria-labelledby={`${tabsId}-tab-hereditary`} hidden={tab !== "hereditary"}><HereditaryConditions/></div>
     </div>
   );
 }
