@@ -173,12 +173,12 @@ test("remote MCP OAuth, account isolation, bidirectional data, idempotency and r
   assert.equal(Buffer.from(document.base64, "base64").toString(), "%PDF-1.4");
   assert.equal((await call("read_health_document", { profile: "child-a", collection: "labResultEntries", documentId: mcpRead.records[0].documents[0].id })).isError, true);
   assert.equal((await (await request("/api/data", { headers: { Cookie: bob } })).json()).revision, 1);
-  const webWrite = await send("/api/data", { payload: { ...account.payload, records: { ...account.payload.records, healthEvents: [...account.payload.records.healthEvents, { id: "from-app", date: "2026-12-28", title: "From app", description: "", kind: "other" }] } }, expectedRevision: 3, operationId: randomUUID() }, { Cookie: alice }, "PUT");
+  const webWrite = await send("/api/data", { payload: { ...account.payload, records: { ...account.payload.records, healthEvents: [...account.payload.records.healthEvents, { id: "from-app", date: "2026-12-28", title: "From app", description: "", kind: "other" }] } }, expectedRevision: 6, operationId: randomUUID() }, { Cookie: alice }, "PUT");
   assert.equal(webWrite.status, 200);
   assert.ok((await call("list_health_records", { profile: "adult", collection: "healthEvents" })).records.some(r => r.id === "from-app"));
   const trackArgs = { profile: "adult", operationId: randomUUID(), date: "2026-12-29", time: "08:15", medication: { name: "Test medicine" } };
   const tracked = await call("append_current_tracking", trackArgs);
-  assert.equal(tracked.revision, 5);
+  assert.equal(tracked.revision, 6);
   assert.equal((await call("append_current_tracking", trackArgs)).duplicate, true);
   assert.equal((await call("append_current_tracking", { profile: "adult", operationId: randomUUID(), date: "2026-12-29", time: "08:15" })).isError, true);
   const trackAccount = await (await request("/api/data", { headers: { Cookie: alice } })).json();
