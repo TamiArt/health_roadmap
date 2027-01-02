@@ -522,7 +522,7 @@ export function DentalTab({
 // ─── Health Section ───────────────────────────────────────────────────────────
 
 export function HealthSection({
-  vaccineStatuses, setVaccineStatuses, onNavigate, children = [], initialTab = "roadmap",
+  vaccineStatuses, setVaccineStatuses, onNavigate, children = [], initialTab = "tests",
 }: {
   vaccineStatuses: Record<string, VaccineStatus>;
   setVaccineStatuses: (v: Record<string, VaccineStatus>) => void;
