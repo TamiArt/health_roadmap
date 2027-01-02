@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ArrowLeft, Heart } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { FamilyMember, DentalRecord, VaccineStatus } from "./models";
 import { usePersistentState } from "./storage";
 import { getLabStages } from "./labCatalog";
