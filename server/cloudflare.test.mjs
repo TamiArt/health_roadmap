@@ -11,6 +11,7 @@ function localD1() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
   db.exec(readFileSync(new URL("./cloudflare/migrations/0001_initial.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("./cloudflare/migrations/0002_user_age.sql", import.meta.url), "utf8"));
   const statement = (sql, args = []) => {
     const prepared = () => db.prepare(sql);
     const params = args.map(value => value instanceof ArrayBuffer ? new Uint8Array(value) : value);
